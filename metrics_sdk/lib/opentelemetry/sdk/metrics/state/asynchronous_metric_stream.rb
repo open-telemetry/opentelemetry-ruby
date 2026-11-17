@@ -51,42 +51,48 @@ module OpenTelemetry
             super
           end
 
-          # Invokes each registered callback and records its observed value(s).
+          # Invokes each registered callback once and records the values they observe. The stream
+          # stays locked throughout, so observations are recorded in the order they were made.
+          #
+          # The callbacks together report the instrument's current value for these attributes, so
+          # their values are summed into a single observation. Aggregations that understand
+          # absolute observations (Sum) record it with #observe; the others receive each value.
           def invoke_callback(timeout, attributes)
-            if @registered_views.empty?
-
-              resolved_cardinality_limit = @cardinality_limit || DEFAULT_CARDINALITY_LIMIT
-              @mutex.synchronize do
-                @callback.each do |cb|
-                  value = safe_guard_callback(cb, timeout: timeout)
-
-                  if value.is_a?(Numeric)
-                    exemplar_offer = should_offer_exemplar?(value, attributes)
-                    @default_aggregation.update(value, attributes, @data_points, resolved_cardinality_limit, exemplar_offer: exemplar_offer)
-                  end
-                end
+            @mutex.synchronize do
+              values = @callback.filter_map do |cb|
+                value = safe_guard_callback(cb, timeout: timeout)
+                value if value.is_a?(Numeric) # ignore if value is not valid number
               end
-            else
-              @registered_views.each do |view, data_points|
-                next unless view.valid_aggregation?
 
-                resolved_cardinality_limit = resolve_cardinality_limit(view)
-                view_attributes = view.filter_attributes(attributes)
+              if @registered_views.empty?
+                resolved_cardinality_limit = resolve_cardinality_limit(nil)
+                record_observation(@default_aggregation, values, attributes, @data_points, resolved_cardinality_limit)
+              else
+                @registered_views.each do |view, data_points|
+                  next unless view.valid_aggregation?
 
-                @mutex.synchronize do
-                  @callback.each do |cb|
-                    value = safe_guard_callback(cb, timeout: timeout)
-                    next unless value.is_a?(Numeric) # ignore if value is not valid number
-
-                    exemplar_offer = should_offer_exemplar?(value, view_attributes)
-                    view.aggregation.update(value, view_attributes, data_points, resolved_cardinality_limit, exemplar_offer: exemplar_offer)
-                  end
+                  resolved_cardinality_limit = resolve_cardinality_limit(view)
+                  record_observation(view.aggregation, values, view.filter_attributes(attributes), data_points, resolved_cardinality_limit)
                 end
               end
             end
           end
 
           private
+
+          def record_observation(aggregation, values, attributes, data_points, cardinality_limit)
+            values = values.reject(&:negative?) if aggregation.respond_to?(:monotonic?) && aggregation.monotonic?
+            return if values.empty?
+
+            if aggregation.respond_to?(:observe)
+              total = values.sum
+              aggregation.observe(total, attributes, data_points, cardinality_limit, exemplar_offer: should_offer_exemplar?(total, attributes))
+            else
+              values.each do |value|
+                aggregation.update(value, attributes, data_points, cardinality_limit, exemplar_offer: should_offer_exemplar?(value, attributes))
+              end
+            end
+          end
 
           def safe_guard_callback(callback, timeout: DEFAULT_TIMEOUT)
             result = nil
