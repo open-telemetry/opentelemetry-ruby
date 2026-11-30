@@ -46,14 +46,14 @@ describe OpenTelemetry::SDK do
       _(last_snapshot[0].data_points[0].exemplars[0]).must_be_kind_of OpenTelemetry::SDK::Metrics::Exemplar::Exemplar
 
       # Second data point: {'a' => 'b'} attributes, value=4, 2 exemplars
-      _(last_snapshot[0].data_points[1].attributes).must_equal('a' => 'b')
+      _(last_snapshot[0].data_points[1].attributes).must_equal({ 'a' => 'b' })
       _(last_snapshot[0].data_points[1].value).must_equal(4)
       _(last_snapshot[0].data_points[1].exemplars.size).must_equal 2
       _(last_snapshot[0].data_points[1].exemplars[0].value).must_equal 2
       _(last_snapshot[0].data_points[1].exemplars[1].value).must_equal 2
 
       # Third data point: {'b' => 'c'} attributes, value=3, 1 exemplar
-      _(last_snapshot[0].data_points[2].attributes).must_equal('b' => 'c')
+      _(last_snapshot[0].data_points[2].attributes).must_equal({ 'b' => 'c' })
       _(last_snapshot[0].data_points[2].value).must_equal(3)
       _(last_snapshot[0].data_points[2].exemplars.size).must_equal 1
       _(last_snapshot[0].data_points[2].exemplars[0].value).must_equal 3
@@ -82,7 +82,7 @@ describe OpenTelemetry::SDK do
       _(last_snapshot[0].data_points[0].exemplars[0].value).must_equal 10
 
       # Second data point: {'a' => 'b'} attributes, count=2, sum=50, 2 exemplars with values 20 and 30
-      _(last_snapshot[0].data_points[1].attributes).must_equal('a' => 'b')
+      _(last_snapshot[0].data_points[1].attributes).must_equal({ 'a' => 'b' })
       _(last_snapshot[0].data_points[1].count).must_equal 2
       _(last_snapshot[0].data_points[1].sum).must_equal 50
       _(last_snapshot[0].data_points[1].exemplars.size).must_equal 2
@@ -112,7 +112,7 @@ describe OpenTelemetry::SDK do
       _(last_snapshot[0].data_points[0].exemplars[0].value).must_equal 25
 
       # Second data point: {'location' => 'room1'} attributes, value=28, 1 exemplar with value 28
-      _(last_snapshot[0].data_points[1].attributes).must_equal('location' => 'room1')
+      _(last_snapshot[0].data_points[1].attributes).must_equal({ 'location' => 'room1' })
       _(last_snapshot[0].data_points[1].value).must_equal 28
       _(last_snapshot[0].data_points[1].exemplars.size).must_equal 1
       _(last_snapshot[0].data_points[1].exemplars[0].value).must_equal 28
@@ -139,7 +139,7 @@ describe OpenTelemetry::SDK do
       _(last_snapshot[0].data_points[0].exemplars[0].value).must_equal 5
 
       # Second data point: {'queue' => 'main'} attributes, value=1, 2 exemplars with values -2 and 3
-      _(last_snapshot[0].data_points[1].attributes).must_equal('queue' => 'main')
+      _(last_snapshot[0].data_points[1].attributes).must_equal({ 'queue' => 'main' })
       _(last_snapshot[0].data_points[1].value).must_equal 1
       _(last_snapshot[0].data_points[1].exemplars.size).must_equal 2
       _(last_snapshot[0].data_points[1].exemplars[0].value).must_equal(-2)
@@ -229,7 +229,11 @@ describe OpenTelemetry::SDK do
 
     it 'emits exponential bucket histogram metrics with exemplars' do
       reset_metrics_sdk
-      meter = create_meter
+      # The let(:metric_exporter) reader is already registered with the
+      # MeterProvider created in the before block; the reset provider needs
+      # its own reader.
+      metric_exporter = OpenTelemetry::SDK::Metrics::Export::InMemoryMetricPullExporter.new
+      meter = create_meter(metric_exporter)
       OpenTelemetry.meter_provider.add_view(
         'exponential_histogram',
         aggregation: OpenTelemetry::SDK::Metrics::Aggregation::ExponentialBucketHistogram.new(exemplar_reservoir: OpenTelemetry::SDK::Metrics::Exemplar::SimpleFixedSizeExemplarReservoir.new(max_size: 4))
@@ -254,20 +258,20 @@ describe OpenTelemetry::SDK do
       _(exponential_histogram.description).must_equal('data size')
       _(exponential_histogram.data_points.size).must_equal 2
 
-      # First data point: {} attributes, count=1, sum=100, 2 exemplars
+      # First data point: {} attributes, count=1, sum=100, 1 exemplar
       _(exponential_histogram.data_points[0].attributes).must_equal({})
       _(exponential_histogram.data_points[0].count).must_equal 1
       _(exponential_histogram.data_points[0].sum).must_equal 100
       _(exponential_histogram.data_points[0].scale).must_equal 20
-      _(exponential_histogram.data_points[0].exemplars.size).must_equal 2
+      _(exponential_histogram.data_points[0].exemplars.size).must_equal 1
 
-      # Second data point: {'type' => 'upload'} attributes, count=2, sum=600, 4 exemplars
-      _(exponential_histogram.data_points[1].attributes).must_equal('type' => 'upload')
+      # Second data point: {'type' => 'upload'} attributes, count=2, sum=600, 2 exemplars
+      _(exponential_histogram.data_points[1].attributes).must_equal({ 'type' => 'upload' })
       _(exponential_histogram.data_points[1].count).must_equal 2
       _(exponential_histogram.data_points[1].sum).must_equal 600
       _(exponential_histogram.data_points[1].scale).must_equal 7
-      _(exponential_histogram.data_points[1].exemplars.size).must_equal 4
-      _(exponential_histogram.data_points[1].exemplars.map(&:value).sort).must_equal [200, 200, 400, 400]
+      _(exponential_histogram.data_points[1].exemplars.size).must_equal 2
+      _(exponential_histogram.data_points[1].exemplars.map(&:value).sort).must_equal [200, 400]
     end
 
     it 'emits counter metrics with exemplars and customized reservoir' do
@@ -291,7 +295,7 @@ describe OpenTelemetry::SDK do
 
       # With max_size=2, reservoir should contain at most 2 exemplars per data point
       _(last_snapshot[0].data_points.size).must_equal 1
-      _(last_snapshot[0].data_points[0].attributes).must_equal('operation' => 'read')
+      _(last_snapshot[0].data_points[0].attributes).must_equal({ 'operation' => 'read' })
       _(last_snapshot[0].data_points[0].value).must_equal 100
       _(last_snapshot[0].data_points[0].exemplars.size).must_be :<=, 2
 
@@ -304,7 +308,11 @@ describe OpenTelemetry::SDK do
 
     it 'emits counter metrics with exemplars across multiple views' do
       reset_metrics_sdk
-      meter = create_meter
+      # The let(:metric_exporter) reader is already registered with the
+      # MeterProvider created in the before block; the reset provider needs
+      # its own reader.
+      metric_exporter = OpenTelemetry::SDK::Metrics::Export::InMemoryMetricPullExporter.new
+      meter = create_meter(metric_exporter)
 
       # Add multiple views for the same counter
       OpenTelemetry.meter_provider.add_view(
@@ -351,13 +359,13 @@ describe OpenTelemetry::SDK do
 
       sum200 = sum_metric.data_points.find { |dp| dp.attributes['status'] == '200' }
       _(sum200.value).must_equal 30 # 10 + 20
-      _(sum200.exemplars.size).must_equal 4
-      _(sum200.exemplars.map(&:value)).must_equal [10, 10, 20, 20]
+      _(sum200.exemplars.size).must_equal 2
+      _(sum200.exemplars.map(&:value)).must_equal [10, 20]
 
       sum500 = sum_metric.data_points.find { |dp| dp.attributes['status'] == '500' }
       _(sum500.value).must_equal 3
-      _(sum500.exemplars.size).must_equal 2
-      _(sum500.exemplars.map(&:value)).must_equal [3, 3]
+      _(sum500.exemplars.size).must_equal 1
+      _(sum500.exemplars.map(&:value)).must_equal [3]
 
       # Second metric (LastValue aggregation): status='200' value=20, status='500' value=3
       lastvalue_metric = metrics_with_exemplars.find { |m| m.aggregation_temporality.nil? }
@@ -365,13 +373,13 @@ describe OpenTelemetry::SDK do
 
       lastvalue200 = lastvalue_metric.data_points.find { |dp| dp.attributes['status'] == '200' }
       _(lastvalue200.value).must_equal 20 # Last value
-      _(lastvalue200.exemplars.size).must_equal 4
-      _(lastvalue200.exemplars.map(&:value)).must_equal [10, 10, 20, 20]
+      _(lastvalue200.exemplars.size).must_equal 2
+      _(lastvalue200.exemplars.map(&:value)).must_equal [10, 20]
 
       lastvalue500 = lastvalue_metric.data_points.find { |dp| dp.attributes['status'] == '500' }
       _(lastvalue500.value).must_equal 3
-      _(lastvalue500.exemplars.size).must_equal 2
-      _(lastvalue500.exemplars.map(&:value)).must_equal [3, 3]
+      _(lastvalue500.exemplars.size).must_equal 1
+      _(lastvalue500.exemplars.map(&:value)).must_equal [3]
 
       # Verify all exemplars are properly formed
       metrics_with_exemplars.each do |metric|

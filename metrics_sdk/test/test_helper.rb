@@ -13,11 +13,12 @@ SimpleCov.start
 require 'opentelemetry-metrics-sdk'
 require 'opentelemetry-test-helpers'
 require 'minitest/autorun'
+require 'minitest/mock'
 
 # reset_metrics_sdk is a test helper used to clear
 # SDK configuration state between calls
 def reset_metrics_sdk
-  OpenTelemetry.instance_variable_set(
+  OpenTelemetry::Internal.instance_variable_set(
     :@meter_provider,
     OpenTelemetry::Internal::ProxyMeterProvider.new
   )
@@ -35,7 +36,7 @@ ensure
   OpenTelemetry.logger = original_logger
 end
 
-def create_meter
+def create_meter(metric_exporter)
   ENV['OTEL_TRACES_EXPORTER'] = 'console'
   ENV['OTEL_METRICS_EXPORTER'] = 'none'
   OpenTelemetry::SDK.configure

@@ -114,7 +114,7 @@ describe OpenTelemetry::SDK::Metrics::Aggregation::ExplicitBucketHistogram do
       _(hdps[0].bucket_counts).must_equal([1, 2, 2, 0, 0, 0, 0, 0, 0, 0, 0])
       _(hdps[0].explicit_bounds).must_equal([0, 5, 10, 25, 50, 75, 100, 250, 500, 1000])
 
-      _(hdps[1].attributes).must_equal('foo' => 'bar')
+      _(hdps[1].attributes).must_equal({ 'foo' => 'bar' })
       _(hdps[1].count).must_equal(5)
       _(hdps[1].sum).must_equal(148)
       _(hdps[1].min).must_equal(-10)
@@ -436,5 +436,21 @@ describe OpenTelemetry::SDK::Metrics::Aggregation::ExplicitBucketHistogram do
         _(overflow_point.count).must_equal(51) # 150 - 99
       end
     end
+  end
+
+  # https://github.com/open-telemetry/opentelemetry-ruby/issues/2300
+  it 'keeps exemplar reservoirs independent per stream when streams share one aggregation instance' do
+    attrs = { 'outcome' => 'success' }
+    stream_a_dps = {}
+    stream_b_dps = {}
+
+    ebh.update(1, attrs, stream_a_dps, cardinality_limit, exemplar_offer: true)
+    ebh.update(2, attrs, stream_b_dps, cardinality_limit, exemplar_offer: true)
+
+    a_hdp = ebh.collect(start_time, end_time, stream_a_dps).first
+    b_hdp = ebh.collect(start_time, end_time, stream_b_dps).first
+
+    _(a_hdp.exemplars.map(&:value)).must_equal([1])
+    _(b_hdp.exemplars.map(&:value)).must_equal([2])
   end
 end
