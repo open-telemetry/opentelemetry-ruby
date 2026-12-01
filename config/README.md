@@ -255,6 +255,7 @@ The `opentelemetry-config` gem is distributed under the Apache 2.0 license. See 
 
 [opentelemetry-home]: https://opentelemetry.io
 [bundler-home]: https://bundler.io
+[example-dir]: https://github.com/open-telemetry/opentelemetry-ruby/tree/main/config/example
 [sdk-operations]: https://github.com/open-telemetry/opentelemetry-specification/blob/main/specification/configuration/sdk.md#sdk-operations
 [repo-github]: https://github.com/open-telemetry/opentelemetry-ruby
 [license-github]: https://github.com/open-telemetry/opentelemetry-ruby/blob/main/LICENSE
