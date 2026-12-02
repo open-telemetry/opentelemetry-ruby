@@ -6,6 +6,11 @@
 require 'date'
 require 'yaml'
 
+require 'opentelemetry-config-api'
+
+require_relative 'config/component_provider'
+require_relative 'config/component_registry'
+require_relative 'config/components'
 require_relative 'config/defaults'
 require_relative 'config/env_substitution'
 require_relative 'config/logs'
