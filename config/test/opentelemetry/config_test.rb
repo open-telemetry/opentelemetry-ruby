@@ -23,8 +23,14 @@ describe OpenTelemetry::Config do
       _(OpenTelemetry::Config.parse(nil)).must_be_nil
     end
 
-    it 'returns nil when the file does not exist' do
-      _(OpenTelemetry::Config.parse('/nonexistent/otel-config.yaml')).must_be_nil
+    it 'raises when the file does not exist' do
+      _ { OpenTelemetry::Config.parse('/nonexistent/otel-config.yaml') }.must_raise Errno::ENOENT
+    end
+
+    it 'raises when the YAML is invalid' do
+      with_config("file_format: [unclosed\n") do |path|
+        _ { OpenTelemetry::Config.parse(path) }.must_raise Psych::SyntaxError
+      end
     end
   end
 
@@ -111,6 +117,16 @@ describe OpenTelemetry::Config do
       _(errors.first[0].message).must_equal 'bad propagator'
       _(errors.first[1]).must_equal 'Failed to configure OpenTelemetry from the configuration file'
       _(OpenTelemetry.tracer_provider).must_be_same_as before_provider
+    end
+
+    it 'reports a missing file from configure_from_file and returns the no-op SDK' do
+      errors = []
+      OpenTelemetry.error_handler = ->(exception: nil, message: nil) { errors << [exception, message] }
+
+      sdk = OpenTelemetry::Config.configure_from_file('/nonexistent/otel-config.yaml')
+
+      _(sdk).must_be_same_as OpenTelemetry::Config::NOOP_SDK
+      _(errors.first[0]).must_be_instance_of Errno::ENOENT
     end
 
     it 'reports the error from configure' do

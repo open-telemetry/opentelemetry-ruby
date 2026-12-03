@@ -25,11 +25,7 @@ module OpenTelemetry
           log_record_limits: build_log_record_limits(config.limits)
         )
 
-        Array(config.processors).each do |proc_cfg|
-          lp.add_log_record_processor(build_log_record_processor(proc_cfg))
-        rescue StandardError => e
-          OpenTelemetry.logger.warn("Failed to build log record processor: #{e.message}")
-        end
+        Array(config.processors).each { |proc_cfg| lp.add_log_record_processor(build_log_record_processor(proc_cfg)) }
 
         lp
       end

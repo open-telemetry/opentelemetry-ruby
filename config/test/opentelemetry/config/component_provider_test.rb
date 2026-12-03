@@ -174,52 +174,52 @@ describe OpenTelemetry::Config::ComponentProvider do
       _(log.string).must_include "span exporter 'my_exporter' ignored unsupported properties: retries, tls.ca_file"
     end
 
-    it 'skips the processor when no provider is registered' do
-      sdk = create_sdk(<<~YAML)
-        file_format: "1.0"
-        tracer_provider:
-          processors:
-            - simple:
-                exporter:
-                  missing_exporter:
-      YAML
-
-      _(span_processors(sdk)).must_be_empty
-      _(log.string).must_include "unknown span exporter 'missing_exporter'; no provider is registered"
+    it 'raises when no provider is registered' do
+      error = _ do
+        create_sdk(<<~YAML)
+          file_format: "1.0"
+          tracer_provider:
+            processors:
+              - simple:
+                  exporter:
+                    missing_exporter:
+        YAML
+      end.must_raise ArgumentError
+      _(error.message).must_equal "unknown span exporter 'missing_exporter'; no provider is registered"
     end
 
-    it 'skips the processor when a provider exporter is combined with a built-in one' do
+    it 'raises when a provider exporter is combined with a built-in one' do
       provider(OpenTelemetry::Config::SpanExporterProvider, 'my_exporter') { |_p, _c| raise 'must not be created' }
 
-      sdk = create_sdk(<<~YAML)
-        file_format: "1.0"
-        tracer_provider:
-          processors:
-            - simple:
-                exporter:
-                  console:
-                  my_exporter:
-      YAML
-
-      _(span_processors(sdk)).must_be_empty
-      _(log.string).must_include 'must not specify multiple exporters'
+      error = _ do
+        create_sdk(<<~YAML)
+          file_format: "1.0"
+          tracer_provider:
+            processors:
+              - simple:
+                  exporter:
+                    console:
+                    my_exporter:
+        YAML
+      end.must_raise ArgumentError
+      _(error.message).must_equal 'must not specify multiple exporters'
     end
 
-    it 'skips the processor when the provider raises' do
+    it 'raises when the provider raises' do
       provider(OpenTelemetry::Config::SpanExporterProvider, 'my_exporter') { |p, _c| ComponentProviderTest::Exporter.new(p.integer('endpoint')) }
 
-      sdk = create_sdk(<<~YAML)
-        file_format: "1.0"
-        tracer_provider:
-          processors:
-            - simple:
-                exporter:
-                  my_exporter:
-                    endpoint: http://example.com
-      YAML
-
-      _(span_processors(sdk)).must_be_empty
-      _(log.string).must_include 'expected integer at endpoint, got String'
+      error = _ do
+        create_sdk(<<~YAML)
+          file_format: "1.0"
+          tracer_provider:
+            processors:
+              - simple:
+                  exporter:
+                    my_exporter:
+                      endpoint: http://example.com
+        YAML
+      end.must_raise OpenTelemetry::ConfigProperties::TypeMismatchError
+      _(error.message).must_equal 'expected integer at endpoint, got String'
     end
   end
 

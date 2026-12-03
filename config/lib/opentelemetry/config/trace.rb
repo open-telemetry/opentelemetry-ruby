@@ -25,12 +25,7 @@ module OpenTelemetry
           span_limits: span_limits
         )
 
-        Array(config.processors).each do |proc_cfg|
-          processor = build_span_processor(proc_cfg)
-          tp.add_span_processor(processor) if processor
-        rescue StandardError => e
-          OpenTelemetry.logger.warn("Failed to build span processor: #{e.message}")
-        end
+        Array(config.processors).each { |proc_cfg| tp.add_span_processor(build_span_processor(proc_cfg)) }
 
         tp
       end

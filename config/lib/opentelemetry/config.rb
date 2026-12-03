@@ -53,25 +53,17 @@ module OpenTelemetry
       # Parses a declarative configuration file into the configuration model.
       #
       # @param path [String, nil] path to a declarative configuration YAML file
-      # @return [Model::OpenTelemetryConfiguration, nil] nil when the file is
-      #   unset, missing, or invalid
+      # @raise [SystemCallError] if the file can't be read
+      # @raise [Psych::Exception] if the YAML is invalid
+      # @raise [EnvSubstitution::Error] if a substitution reference is invalid
+      # @return [Model::OpenTelemetryConfiguration, nil] nil when no path is given
       def parse(path)
         if path.to_s.empty?
           OpenTelemetry.logger.info('No OTEL_CONFIG_FILE defined.')
           return nil
         end
 
-        content = File.read(path)
-        OpenTelemetry::Config::Model::OpenTelemetryConfiguration.from_hash(EnvSubstitution.load(content))
-      rescue Errno::ENOENT => e
-        OpenTelemetry.logger.error("Config file not found: #{e.message}")
-        nil
-      rescue Psych::SyntaxError => e
-        OpenTelemetry.logger.error("YAML parse error: #{e.message}")
-        nil
-      rescue EnvSubstitution::Error => e
-        OpenTelemetry.logger.error("Config file substitution error: #{e.message}")
-        nil
+        OpenTelemetry::Config::Model::OpenTelemetryConfiguration.from_hash(EnvSubstitution.load(File.read(path)))
       end
 
       # Creates the components described by a configuration model without

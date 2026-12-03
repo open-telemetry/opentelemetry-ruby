@@ -14,6 +14,13 @@ describe OpenTelemetry::Config do
       with_config(yaml) { |path| @sdk = OpenTelemetry::Config.configure_from_file(path) }
     end
 
+    # Returns the ArgumentError raised when creating the SDK from +yaml+.
+    def create_error(yaml)
+      with_config(yaml) do |path|
+        _ { OpenTelemetry::Config.create(OpenTelemetry::Config.parse(path)) }.must_raise ArgumentError
+      end
+    end
+
     # Returns the logger provider's registered processors.
     def processors
       @sdk.logger_provider.instance_variable_get(:@log_record_processors)
@@ -218,8 +225,8 @@ describe OpenTelemetry::Config do
     end
 
     describe 'invalid processors' do
-      it 'skips a processor that sets both batch and simple' do
-        configure(<<~YAML)
+      it 'raises for a processor that sets both batch and simple' do
+        error = create_error(<<~YAML)
           file_format: "1.0"
           logger_provider:
             processors:
@@ -231,22 +238,22 @@ describe OpenTelemetry::Config do
                     console:
         YAML
 
-        _(processors).must_be_empty
+        _(error.message).must_equal 'must not specify multiple log record processor types'
       end
 
-      it 'skips a processor with no exporter' do
-        configure(<<~YAML)
+      it 'raises for a processor with no exporter' do
+        error = create_error(<<~YAML)
           file_format: "1.0"
           logger_provider:
             processors:
               - simple: {}
         YAML
 
-        _(processors).must_be_empty
+        _(error.message).must_equal 'no exporter config'
       end
 
-      it 'skips a processor with an unsupported exporter' do
-        configure(<<~YAML)
+      it 'raises for a processor with an unsupported exporter' do
+        error = create_error(<<~YAML)
           file_format: "1.0"
           logger_provider:
             processors:
@@ -255,7 +262,7 @@ describe OpenTelemetry::Config do
                     otlp_file/development: {}
         YAML
 
-        _(processors).must_be_empty
+        _(error.message).must_equal 'no valid log record exporter'
       end
     end
 
