@@ -66,6 +66,8 @@ If you have a config file path at hand, call `configure_from_file` instead:
 sdk = OpenTelemetry::Config.configure_from_file('/path/to/otel-config.yaml')
 ```
 
+If a component can't be created, `configure` and `configure_from_file` report the error through `OpenTelemetry.handle_error`, leave the global state untouched, and return a no-op handle.
+
 ### Environment variables and SDK-specific settings
 
 File-based configuration uses the values in the YAML file and the schema defaults
