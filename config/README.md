@@ -66,6 +66,8 @@ If you have a config file path at hand, call `configure_from_file` instead:
 sdk = OpenTelemetry::Config.configure_from_file('/path/to/otel-config.yaml')
 ```
 
+If a component can't be created, `configure` and `configure_from_file` report the error through `OpenTelemetry.handle_error`, leave the global state untouched, and return a no-op handle.
+
 ### Environment variables and SDK-specific settings
 
 File-based configuration uses the values in the YAML file and the schema defaults
@@ -233,6 +235,35 @@ logger_provider:
 ```
 
 Supported processors: `batch`, `simple`. Supported exporters: `console`, `otlp_http`.
+
+### Custom components
+
+To use a component the gem doesn't build itself, register a component provider for it. Subclass the provider class for the component type, declare the name the configuration file uses, and return the component from `create`:
+
+```ruby
+class MyExporterProvider < OpenTelemetry::Config::SpanExporterProvider
+  component_name 'my_exporter'
+
+  def create(properties, _components)
+    MyExporter.new(endpoint: properties.string('endpoint'))
+  end
+end
+```
+
+```yaml
+tracer_provider:
+  processors:
+    - batch:
+        exporter:
+          my_exporter:
+            endpoint: http://localhost:9999
+```
+
+`properties` is an `OpenTelemetry::ConfigProperties` from the `opentelemetry-config-api` gem. Getters raise `OpenTelemetry::ConfigProperties::TypeMismatchError` for a value of the wrong type, and properties the provider doesn't read are logged as unsupported. `components` builds components nested in the provider's configuration, such as the exporter of a custom processor: `components.span_exporter(properties.properties('exporter'))`.
+
+Provider classes: `SpanExporterProvider`, `SpanProcessorProvider`, `SamplerProvider`, `TextMapPropagatorProvider`, `ResourceDetectorProvider`, `LogRecordExporterProvider`, `LogRecordProcessorProvider`. A resource detector provider returns an object that responds to `detect`.
+
+Load provider code before calling `configure`. A name that is built in or already registered for the same type raises `ArgumentError`. A name with no registered provider is an error, except for resource detectors and propagators, which are skipped with a warning.
 
 ## Examples
 
