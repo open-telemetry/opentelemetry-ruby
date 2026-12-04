@@ -23,8 +23,14 @@ describe OpenTelemetry::Config do
       _(OpenTelemetry::Config.parse(nil)).must_be_nil
     end
 
-    it 'returns nil when the file does not exist' do
-      _(OpenTelemetry::Config.parse('/nonexistent/otel-config.yaml')).must_be_nil
+    it 'raises when the file does not exist' do
+      _ { OpenTelemetry::Config.parse('/nonexistent/otel-config.yaml') }.must_raise Errno::ENOENT
+    end
+
+    it 'raises when the YAML is invalid' do
+      with_config("file_format: [unclosed\n") do |path|
+        _ { OpenTelemetry::Config.parse(path) }.must_raise Psych::SyntaxError
+      end
     end
   end
 
@@ -46,6 +52,94 @@ describe OpenTelemetry::Config do
 
       _(sdk.tracer_provider).must_be_instance_of OpenTelemetry::Trace::TracerProvider
       _(sdk.propagator).must_be_instance_of OpenTelemetry::Context::Propagation::NoopTextMapPropagator
+    end
+  end
+
+  describe 'when a component cannot be created' do
+    # A span processor that records whether it was shut down.
+    class RecordingProcessor
+      attr_reader :stopped
+
+      # Records the shutdown.
+      def shutdown(timeout: nil)
+        @stopped = true
+        OpenTelemetry::SDK::Trace::Export::SUCCESS
+      end
+    end
+
+    let(:processor) { RecordingProcessor.new }
+    let(:yaml) do
+      <<~YAML
+        file_format: "1.0"
+        tracer_provider:
+          processors:
+            - recording:
+        propagator:
+          composite:
+            - failing:
+      YAML
+    end
+
+    before do
+      recording = processor
+      Class.new(OpenTelemetry::Config::SpanProcessorProvider) do
+        component_name 'recording'
+        define_method(:create) { |_properties, _components| recording }
+      end
+      Class.new(OpenTelemetry::Config::TextMapPropagatorProvider) do
+        component_name 'failing'
+        define_method(:create) { |_properties, _components| raise ArgumentError, 'bad propagator' }
+      end
+    end
+
+    after { OpenTelemetry::Config::ComponentRegistry.reset }
+
+    it 'raises from create and shuts down the providers it created' do
+      with_config(yaml) do |path|
+        model = OpenTelemetry::Config.parse(path)
+
+        error = _ { OpenTelemetry::Config.create(model) }.must_raise ArgumentError
+        _(error.message).must_equal 'bad propagator'
+        _(processor.stopped).must_equal true
+      end
+    end
+
+    it 'reports the error from configure_from_file and returns the no-op SDK' do
+      errors = []
+      OpenTelemetry.error_handler = ->(exception: nil, message: nil) { errors << [exception, message] }
+      before_provider = OpenTelemetry.tracer_provider
+
+      with_config(yaml) do |path|
+        _(OpenTelemetry::Config.configure_from_file(path)).must_be_same_as OpenTelemetry::Config::NOOP_SDK
+      end
+
+      _(errors.size).must_equal 1
+      _(errors.first[0].message).must_equal 'bad propagator'
+      _(errors.first[1]).must_equal 'Failed to configure OpenTelemetry from the configuration file'
+      _(OpenTelemetry.tracer_provider).must_be_same_as before_provider
+    end
+
+    it 'reports a missing file from configure_from_file and returns the no-op SDK' do
+      errors = []
+      OpenTelemetry.error_handler = ->(exception: nil, message: nil) { errors << [exception, message] }
+
+      sdk = OpenTelemetry::Config.configure_from_file('/nonexistent/otel-config.yaml')
+
+      _(sdk).must_be_same_as OpenTelemetry::Config::NOOP_SDK
+      _(errors.first[0]).must_be_instance_of Errno::ENOENT
+    end
+
+    it 'reports the error from configure' do
+      errors = []
+      OpenTelemetry.error_handler = ->(exception: nil, message: nil) { errors << [exception, message] }
+
+      with_config(yaml) do |path|
+        OpenTelemetry::TestHelpers.with_env('OTEL_CONFIG_FILE' => path) do
+          _(OpenTelemetry::Config.configure).must_be_same_as OpenTelemetry::Config::NOOP_SDK
+        end
+      end
+
+      _(errors.size).must_equal 1
     end
   end
 
