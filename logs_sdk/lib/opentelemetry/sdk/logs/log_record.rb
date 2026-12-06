@@ -158,11 +158,11 @@ module OpenTelemetry
             if !Internal.valid_key?(k)
               log_attribute_discard("Invalid log record attribute key type #{k.class} for " \
                                     "key #{k.inspect}. Attribute keys must be Strings. Dropping attribute.")
-              return false
+              next false
             elsif !Internal.valid_value?(v)
               log_attribute_discard("Invalid log record attribute value type #{v.class} for key '#{k}'. " \
                                     "Dropping attribute.")
-              return false
+              next false
             end
 
             true
