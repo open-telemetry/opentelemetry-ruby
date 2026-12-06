@@ -73,7 +73,6 @@ module OpenTelemetry
             @mutex = Mutex.new
             @condition = ConditionVariable.new
             @active_exports = 0
-            @export_mutex = Mutex.new
             @http_finished = false
           end
 
@@ -88,9 +87,7 @@ module OpenTelemetry
             accepted = begin_export
             return FAILURE unless accepted
 
-            @export_mutex.synchronize do
-              send_bytes(OpenTelemetry::Exporter::OTLP::Common.as_encoded_elsr(log_record_data), timeout: timeout)
-            end
+            send_bytes(OpenTelemetry::Exporter::OTLP::Common.as_encoded_elsr(log_record_data), timeout: timeout)
           ensure
             complete_export if accepted
           end
@@ -114,7 +111,7 @@ module OpenTelemetry
 
             @mutex.synchronize do
               @shutdown = true
-              return TIMEOUT unless wait_for_exports(timeout, start_time)
+              return TIMEOUT unless exports_finished_before_timeout?(timeout, start_time)
 
               finish_http_connection
             end
@@ -148,7 +145,7 @@ module OpenTelemetry
             @condition.broadcast
           end
 
-          def wait_for_exports(timeout, start_time)
+          def exports_finished_before_timeout?(timeout, start_time)
             while @active_exports.positive?
               remaining_timeout = OpenTelemetry::Common::Utilities.maybe_timeout(timeout, start_time)
               return false if remaining_timeout&.zero?
