@@ -144,6 +144,7 @@ describe OpenTelemetry::SDK::Logs::LogRecord do
           assert_equal(1, log_stream.string.scan(/Invalid log record attribute key type Symbol/).length)
           assert_includes(log_stream.string, 'key :a.')
           refute_includes(log_stream.string, 'key :b.')
+          assert_empty(log_record.attributes)
         end
       end
 
@@ -162,6 +163,7 @@ describe OpenTelemetry::SDK::Logs::LogRecord do
           Logs::LogRecord.new(attributes: { 'a' => Class.new, 'b' => Class.new, 'c' => Class.new })
 
           assert_equal(1, log_stream.string.scan(/Invalid log record attribute value type/).length)
+          assert_empty(log_record.attributes)
         end
       end
 
