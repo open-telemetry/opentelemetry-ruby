@@ -11,7 +11,7 @@ describe OpenTelemetry::SDK::Logs::Export::ConsoleLogRecordExporter do
     exporter = OpenTelemetry::SDK::Logs::Export::ConsoleLogRecordExporter.new
     entered_export = Queue.new
     release_export = Queue.new
-    log_record_data = Logs::LogRecordData.new
+    log_record_data = OpenTelemetry::SDK::Logs::LogRecordData.new
 
     blocked_records = Object.new
     blocked_records.define_singleton_method(:to_a) do
