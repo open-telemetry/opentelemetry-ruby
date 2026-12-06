@@ -69,7 +69,7 @@ describe OpenTelemetry::Exporter::OTLP::Logs::LogsExporter do
         end
 
         assert_equal OpenTelemetry::SDK::Logs::Export::SUCCESS, export_thread.value
-        assert_equal true, connection_closed.pop
+        assert(connection_closed.pop)
         assert_equal OpenTelemetry::SDK::Logs::Export::FAILURE, exporter.export([log_record_data])
       end
     end
