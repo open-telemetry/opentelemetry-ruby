@@ -207,13 +207,29 @@ module OpenTelemetry
         #     unit: A String matching an instrumentation unit, e.g. 'smidgen'
         #     meter_name: A String matching a meter name, e.g. meter_provider.meter('sample_meter_name', version: '1.2.0'), would be 'sample_meter_name'
         #     meter_version: A String matching a meter version, e.g. meter_provider.meter('sample_meter_name', version: '1.2.0'), would be '1.2.0'
+        #     attribute_keys: The measurement attribute keys to keep in the metric stream. Accepts either
+        #       an Array of keys to keep, e.g. ['http.method'], or a Hash of an allow-list and an
+        #       exclude-list, e.g. { included: ['http.method'], excluded: ['http.url'] }. Attributes whose
+        #       keys are not allowed are dropped from the stream. If omitted, all attributes are kept.
+        #       A key that is both included and excluded is treated as excluded and a warning is logged.
+        #     aggregation_cardinality_limit: An Integer limiting the number of data points the view emits
+        #       per collection, e.g. 1000
         #
         # @return [nil] returns nil
         #
         def add_view(name, **)
           # TODO: add schema_url as part of options
-          @registered_views << View::RegisteredView.new(name, **)
-          nil
+          @mutex.synchronize do
+            if @stopped
+              OpenTelemetry.logger.warn('calling MetricProvider#add_view after shutdown.')
+            else
+              view = View::RegisteredView.new(name, **)
+              @registered_views += [view]
+              @meter_registry.each_value { |meter| meter.add_view(view) }
+            end
+
+            nil
+          end
         end
       end
     end
