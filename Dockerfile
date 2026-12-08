@@ -1,4 +1,4 @@
-FROM ruby:3.3.12-alpine3.23@sha256:11da101dfad607c6193a921abc815c989bc9f19b43f5f686bbcc7d424298d596 as ruby
+FROM ruby:3.3.14-alpine3.23@sha256:8e77d41c5e924766468c4f61be7d162c1c4ea07d08e4e5cf6f5883bd404aed41 as ruby
 
 # Metadata
 LABEL maintainer="open-telemetry/opentelemetry-ruby"
