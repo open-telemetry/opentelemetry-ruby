@@ -25,10 +25,15 @@ module OpenTelemetry
           def initialize(export_interval_millis: Float(ENV.fetch('OTEL_METRIC_EXPORT_INTERVAL', 60_000)),
                          export_timeout_millis: Float(ENV.fetch('OTEL_METRIC_EXPORT_TIMEOUT', 30_000)),
                          exporter: nil,
-                         aggregation_cardinality_limit: nil)
+                         aggregation_cardinality_limit: nil,
+                         metric_producers: [],
+                         metric_filter: nil)
             # The exporter knows what the destination prefers, so this reader defers to it.
             super(aggregation_cardinality_limit: aggregation_cardinality_limit,
-                  default_aggregation: (exporter.default_aggregation if exporter.respond_to?(:default_aggregation)))
+                  default_aggregation: (exporter.default_aggregation if exporter.respond_to?(:default_aggregation)),
+                  metric_producers: metric_producers,
+                  metric_filter: metric_filter,
+                  timeout: export_timeout_millis / 1000.0)
 
             @export_interval = export_interval_millis / 1000.0
             @export_timeout = export_timeout_millis / 1000.0
@@ -129,9 +134,8 @@ module OpenTelemetry
           end
 
           # Helper function for the defined exporter to export metrics.
-          # It only exports if the collection did not fail and the collected metrics
-          # are not empty. Metrics collected before a timeout are still handed to the
-          # exporter, but TIMEOUT is returned so the caller knows the collection was incomplete.
+          # It only exports nonempty collections that did not fail and have time remaining.
+          # A collection timeout is reported even if partial metrics can be exported.
           # Collection and export share a single timeout budget.
           #
           # @param [optional Numeric] timeout An optional timeout in seconds.
@@ -142,14 +146,17 @@ module OpenTelemetry
             @export_mutex.synchronize do
               timeout ||= @export_timeout
               collection = collect_with_result(timeout: timeout)
-              report_collection_result(collection)
               return collection.status if collection.failure?
 
               collected_metrics = collection.metrics
-              unless collected_metrics.empty?
-                remaining_timeout = OpenTelemetry::Common::Utilities.maybe_timeout(timeout, start_time)
-                result_code = @exporter.export(collected_metrics, timeout: remaining_timeout)
+              remaining_timeout = OpenTelemetry::Common::Utilities.maybe_timeout(timeout, start_time) unless collected_metrics.empty?
+              if remaining_timeout&.zero?
+                OpenTelemetry.handle_error(message: 'PeriodicMetricReader timed out while collecting metrics; skipped exporting them.')
+                return Export::TIMEOUT
               end
+
+              OpenTelemetry.logger.warn 'Timed out while collecting metrics' if collection.timeout?
+              result_code = @exporter.export(collected_metrics, timeout: remaining_timeout) unless collected_metrics.empty?
               report_result(result_code)
               worst_result(collection.status, result_code)
             end
@@ -160,10 +167,6 @@ module OpenTelemetry
           # that reports no status) counts as SUCCESS.
           def worst_result(*results)
             results.map { |result| result.is_a?(Integer) ? result : Export::SUCCESS }.max
-          end
-
-          def report_collection_result(collection)
-            OpenTelemetry.logger.warn 'Timed out while collecting metrics' if collection.timeout?
           end
 
           def report_result(result_code)
