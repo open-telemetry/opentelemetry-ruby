@@ -38,6 +38,13 @@ describe OpenTelemetry::SDK::Metrics::Aggregation::ExponentialBucketHistogram do
     second_data_points.merge!(temp)
   end
 
+  def expect_balanced(hdp, count)
+    _(hdp.positive.counts.size).must_equal(2)
+    _(hdp.positive.index_start).must_equal(-1)
+    _(hdp.positive.counts[0]).must_equal(count)
+    _(hdp.positive.counts[1]).must_equal(count)
+  end
+
   describe '#collect' do
     it 'returns all the data points' do
       expbh.update(1.03, {}, data_points, cardinality_limit)
@@ -398,13 +405,6 @@ describe OpenTelemetry::SDK::Metrics::Aggregation::ExponentialBucketHistogram do
         max_scale: 20,
         zero_threshold: 0
       )
-
-      def expect_balanced(hdp, count)
-        _(hdp.positive.counts.size).must_equal(2)
-        _(hdp.positive.index_start).must_equal(-1)
-        _(hdp.positive.counts[0]).must_equal(count)
-        _(hdp.positive.counts[1]).must_equal(count)
-      end
 
       expbh.update(2**-100, {}, data_points, cardinality_limit)
       expbh.update(2**100, {}, data_points, cardinality_limit)
