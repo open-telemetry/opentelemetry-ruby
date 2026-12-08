@@ -469,6 +469,8 @@ module OpenTelemetry
           when Hash
             values = value.map { |k, v| as_otlp_key_value(k, v) }
             result.kvlist_value = Opentelemetry::Proto::Common::V1::KeyValueList.new(values: values)
+          when nil
+            # An omitted log body is valid and maps to an empty AnyValue.
           else
             OpenTelemetry.handle_error(message: "unsupported OTLP AnyValue type: #{value.class}")
           end
