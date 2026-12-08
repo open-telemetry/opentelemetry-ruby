@@ -223,6 +223,18 @@ describe OpenTelemetry::SDK::Metrics::Export::PeriodicMetricReader do
   describe '#shutdown status' do
     export = OpenTelemetry::SDK::Metrics::Export
 
+    it 'returns TIMEOUT without flushing or shutting down the exporter when the worker does not stop in time' do
+      thread = Minitest::Mock.new
+      thread.expect(:join, nil, [1])
+      exporter = TestExporter.new
+      reader = Thread.stub(:new, -> { thread }) { PeriodicMetricReader.new(exporter: exporter) }
+
+      _(reader.shutdown(timeout: 1)).must_equal export::TIMEOUT
+      _(exporter.force_flush_count).must_equal 0
+      _(exporter.shutdown_timeout).must_be_nil
+      thread.verify
+    end
+
     it "returns FAILURE when the exporter's shutdown fails" do
       reader = PeriodicMetricReader.new(exporter: TestExporter.new(shutdown_status: export::FAILURE))
 

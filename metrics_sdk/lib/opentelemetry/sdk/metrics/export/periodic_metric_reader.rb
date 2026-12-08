@@ -42,10 +42,11 @@ module OpenTelemetry
             start
           end
 
-          # Shuts the @thread down and set @continue to false; it will block
-          # until the shutdown thread is finished.
+          # Waits for the worker to stop before flushing and shutting down the exporter.
+          # If the wait times out, the exporter is not flushed or shut down.
           #
           # @param [optional Numeric] timeout An optional timeout in seconds.
+          #   When omitted, the wait for the worker uses the export interval.
           # @return [Integer] SUCCESS if no error occurred, FAILURE if a
           #   non-specific failure occurred, TIMEOUT if a timeout occurred.
           def shutdown(timeout: nil)
@@ -55,7 +56,8 @@ module OpenTelemetry
               @condition.signal
               @thread
             end
-            thread&.join(timeout || @export_interval)
+            return Export::TIMEOUT if thread && thread.join(timeout || @export_interval).nil?
+
             flush_result = @exporter.force_flush(timeout: OpenTelemetry::Common::Utilities.maybe_timeout(timeout, start_time)) if @exporter.respond_to?(:force_flush)
             worst_result(flush_result, @exporter.shutdown(timeout: OpenTelemetry::Common::Utilities.maybe_timeout(timeout, start_time)))
           rescue StandardError => e
