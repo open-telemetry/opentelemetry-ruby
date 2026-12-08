@@ -52,8 +52,13 @@ describe OpenTelemetry::SDK::Metrics::Export::PeriodicMetricReader do
       mock_logger.verify
     end
 
-    it 'fails to collect and does not export after shutdown' do
+    it 'returns no metrics and does not export after shutdown' do
+      meter_provider = OpenTelemetry::SDK::Metrics::MeterProvider.new
+      meter_provider.add_metric_reader(reader)
+      counter = meter_provider.meter('test').create_counter('counter')
+
       reader.shutdown
+      counter.add(1)
 
       _(reader.collect).must_equal []
       reader.force_flush
