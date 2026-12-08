@@ -119,7 +119,7 @@ describe OpenTelemetry::SDK::Metrics::Export::MetricFilter do
         ]
       )
 
-      _(filter.metric_kinds).must_equal('last_value_counter' => :gauge, 'sum_histogram' => :sum, 'histogram_counter' => :histogram)
+      _(filter.metric_kinds).must_equal({ 'last_value_counter' => :gauge, 'sum_histogram' => :sum, 'histogram_counter' => :histogram })
     end
 
     it 'falls back to the default aggregation of the instrument when a stream has no data points' do
@@ -132,7 +132,7 @@ describe OpenTelemetry::SDK::Metrics::Export::MetricFilter do
         ]
       )
 
-      _(filter.metric_kinds).must_equal('observable_counter' => :sum, 'observable_gauge' => :gauge, 'histogram' => :histogram)
+      _(filter.metric_kinds).must_equal({ 'observable_counter' => :sum, 'observable_gauge' => :gauge, 'histogram' => :histogram })
     end
 
     describe 'with SDK-collected metrics' do
@@ -153,7 +153,7 @@ describe OpenTelemetry::SDK::Metrics::Export::MetricFilter do
         filter = KindRecordingMetricFilter.new
         filter.filter(reader.collect)
 
-        _(filter.metric_kinds).must_equal('counter' => :sum, 'last_value_counter' => :gauge, 'gauge' => :gauge, 'histogram' => :histogram)
+        _(filter.metric_kinds).must_equal({ 'counter' => :sum, 'last_value_counter' => :gauge, 'gauge' => :gauge, 'histogram' => :histogram })
       end
     end
   end
@@ -231,7 +231,7 @@ describe OpenTelemetry::SDK::Metrics::Export::MetricFilter do
       third_party_metric = collected.find { |metric| metric.name == 'third_party_counter' }
 
       _(third_party_metric.data_points.length).must_equal(1)
-      _(third_party_metric.data_points[0].attributes).must_equal('source' => 'bridge')
+      _(third_party_metric.data_points[0].attributes).must_equal({ 'source' => 'bridge' })
       _(third_party_metric.data_points[0].value).must_equal(42)
     end
   end
