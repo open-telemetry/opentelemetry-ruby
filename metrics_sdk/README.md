@@ -303,8 +303,8 @@ reader = OpenTelemetry::SDK::Metrics::Export::PeriodicMetricReader.new(
 OpenTelemetry.meter_provider.add_metric_reader(reader)
 ```
 
-The producer's aggregation temporality is required and supports `:cumulative` and
-`:cumulative`. A
+The producer's aggregation temporality is optional, supports `:delta` and
+`:cumulative`, and defaults to `:cumulative`. A
 producer can include successfully produced metrics in a failure result so the
 reader can still export partial data. When a producer reports a non-success
 status, the reader keeps those metrics and reports the failure through
