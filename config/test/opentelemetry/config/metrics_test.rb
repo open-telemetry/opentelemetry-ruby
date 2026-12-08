@@ -408,7 +408,7 @@ describe OpenTelemetry::Config do
         _(view.aggregation_cardinality_limit).must_equal 50
         options = view.instance_variable_get(:@options)
         _(options.slice(:type, :unit, :meter_name, :meter_version))
-          .must_equal(type: :histogram, unit: 'ms', meter_name: 'my-meter', meter_version: '1.0.0')
+          .must_equal({ type: :histogram, unit: 'ms', meter_name: 'my-meter', meter_version: '1.0.0' })
       end
 
       it 'builds explicit bucket histogram aggregations with boundaries' do
