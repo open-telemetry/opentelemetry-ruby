@@ -17,6 +17,8 @@ require 'opentelemetry-sdk'
 require 'opentelemetry-exporter-otlp'
 require 'opentelemetry-metrics-sdk'
 require 'opentelemetry-exporter-otlp-metrics'
+require 'opentelemetry-logs-sdk'
+require 'opentelemetry-exporter-otlp-logs'
 require 'opentelemetry/config'
 require 'opentelemetry/test_helpers'
 
@@ -42,6 +44,15 @@ Minitest::Spec.after do
 
   OpenTelemetry::TestHelpers.reset_opentelemetry
   OpenTelemetry::Internal.instance_variable_set(:@meter_provider, OpenTelemetry::Internal::ProxyMeterProvider.new)
+  reset_logger_provider
+end
+
+# Restores the default proxy logger provider. The global lives on
+# OpenTelemetry::Internal when the logs API keeps it behind an opt-in require,
+# and on OpenTelemetry otherwise.
+def reset_logger_provider
+  owner = OpenTelemetry::Internal.respond_to?(:logger_provider) ? OpenTelemetry::Internal : OpenTelemetry
+  owner.instance_variable_set(:@logger_provider, OpenTelemetry::Internal::ProxyLoggerProvider.new)
 end
 
 # Shared minimal tracer_provider YAML used by end-to-end tests.

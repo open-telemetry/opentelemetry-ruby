@@ -1,6 +1,6 @@
 services:
   semconv-weaver:
-    image: otel/weaver:v0.27.0@sha256:3049b4079049d4abb1b5632f511ada2c33505a1c60f3f8535e93f87f0696f056
+    image: otel/weaver:v0.29.0@sha256:b54cbea7eab65797a68523244dfe91b075dcdca5da08138725c4380450b1f9ee
     user: "${UID}:${GID}"
     volumes:
       - ./tmp/semconvrepo/model:/source:ro

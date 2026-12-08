@@ -60,6 +60,60 @@ describe OpenTelemetry::SDK::Metrics::State::MetricStream do
     end
   end
 
+  describe '#build_aggregation' do
+    def temporality_under_delta_preference(instrument_kind)
+      stream = OpenTelemetry::TestHelpers.with_env('OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE' => 'delta') do
+        OpenTelemetry::SDK::Metrics::State::MetricStream.new(
+          'test_instrument',
+          '',
+          '',
+          instrument_kind,
+          meter_provider,
+          instrumentation_scope,
+          nil,
+          nil,
+          nil
+        )
+      end
+      stream.update(1, {})
+      stream.aggregate_metric_data(0, 1000).aggregation_temporality
+    end
+
+    it 'defaults up_down_counter kinds to cumulative under a delta preference' do
+      _(temporality_under_delta_preference(:up_down_counter)).must_equal(:cumulative)
+      _(temporality_under_delta_preference(:observable_up_down_counter)).must_equal(:cumulative)
+    end
+
+    it 'lets a view set delta temporality on an up_down_counter' do
+      meter_provider.add_view('test_instrument',
+                              aggregation: OpenTelemetry::SDK::Metrics::Aggregation::Sum.new(aggregation_temporality: :delta))
+      stream = OpenTelemetry::SDK::Metrics::State::MetricStream.new(
+        'test_instrument',
+        '',
+        '',
+        :up_down_counter,
+        meter_provider,
+        instrumentation_scope,
+        nil,
+        nil,
+        nil
+      )
+
+      stream.update(5, {})
+      first = stream.collect(0, 1000).first
+      stream.update(3, {})
+      second = stream.collect(1000, 2000).first
+
+      _(first.aggregation_temporality).must_equal(:delta)
+      _(first.data_points.first.value).must_equal(5)
+      _(second.data_points.first.value).must_equal(3)
+    end
+
+    it 'applies a delta preference to counters' do
+      _(temporality_under_delta_preference(:counter)).must_equal(:delta)
+    end
+  end
+
   describe '#update' do
     it 'updates aggregation with various value and attribute combinations' do
       # Test updates with different attributes (should create separate data points)
@@ -90,11 +144,11 @@ describe OpenTelemetry::SDK::Metrics::State::MetricStream do
       _(key2_point.value).must_equal(8)
     end
 
-    it 'handles registered views with attribute merging' do
+    it 'handles registered views with attribute filtering' do
       view = OpenTelemetry::SDK::Metrics::View::RegisteredView.new(
         'test_counter',
         aggregation: OpenTelemetry::SDK::Metrics::Aggregation::LastValue.new,
-        attribute_keys: { 'environment' => 'test' }
+        attribute_keys: ['original']
       )
       meter_provider.instance_variable_get(:@registered_views) << view
 
@@ -110,19 +164,54 @@ describe OpenTelemetry::SDK::Metrics::State::MetricStream do
         nil
       )
 
-      stream.update(10, { 'original' => 'value' })
-      stream.update(20, { 'original' => 'value' })
+      stream.update(10, { 'original' => 'value', 'dropped' => 'value' })
+      stream.update(20, { 'original' => 'value', 'dropped' => 'value' })
 
       snapshot = stream.collect(0, 1000)
       _(snapshot.size).must_equal(1)
 
-      # Check that attributes were merged
-      attributes = snapshot.first.data_points.first.attributes
-      _(attributes['environment']).must_equal('test')
-      _(attributes['original']).must_equal('value')
+      # Only the allowed attribute key is kept
+      _(snapshot.first.data_points.first.attributes).must_equal({ 'original' => 'value' })
 
       value = snapshot.first.data_points.first.value
       _(value).must_equal 20
+    end
+
+    it 'does not modify the measurement attributes of other registered views' do
+      view1 = OpenTelemetry::SDK::Metrics::View::RegisteredView.new(
+        'test_counter',
+        aggregation: OpenTelemetry::SDK::Metrics::Aggregation::Sum.new
+      )
+      view2 = OpenTelemetry::SDK::Metrics::View::RegisteredView.new(
+        'test_counter',
+        aggregation: OpenTelemetry::SDK::Metrics::Aggregation::Sum.new,
+        attribute_keys: { excluded: ['region'] }
+      )
+      registered_views = meter_provider.instance_variable_get(:@registered_views)
+      registered_views << view1
+      registered_views << view2
+
+      stream = OpenTelemetry::SDK::Metrics::State::MetricStream.new(
+        'test_counter',
+        'A test counter',
+        'count',
+        :counter,
+        meter_provider,
+        instrumentation_scope,
+        aggregation,
+        nil,
+        nil
+      )
+
+      attributes = { 'env' => 'prod', 'region' => 'us-east-1' }
+      stream.update(5, attributes)
+
+      _(attributes).must_equal({ 'env' => 'prod', 'region' => 'us-east-1' })
+
+      snapshot = stream.collect(0, 1000)
+      _(snapshot.size).must_equal(2)
+      _(snapshot[0].data_points.first.attributes).must_equal({ 'env' => 'prod', 'region' => 'us-east-1' })
+      _(snapshot[1].data_points.first.attributes).must_equal({ 'env' => 'prod' })
     end
   end
 
@@ -240,6 +329,71 @@ describe OpenTelemetry::SDK::Metrics::State::MetricStream do
 
       _(registered_views.size).must_equal 1
       _(registered_views.first[0].aggregation.class).must_equal ::OpenTelemetry::SDK::Metrics::Aggregation::LastValue
+    end
+  end
+
+  describe '#register_view' do
+    let(:matching_view) do
+      OpenTelemetry::SDK::Metrics::View::RegisteredView.new(
+        'test_counter',
+        aggregation: OpenTelemetry::SDK::Metrics::Aggregation::LastValue.new
+      )
+    end
+
+    it 'registers a view that matches the instrument' do
+      metric_stream.register_view(matching_view)
+
+      registered_views = metric_stream.instance_variable_get(:@registered_views)
+
+      _(registered_views.size).must_equal 1
+      _(registered_views.first[0]).must_equal matching_view
+      _(registered_views.first[1]).must_be_empty
+    end
+
+    it 'ignores a view that does not match the instrument' do
+      non_matching_view = OpenTelemetry::SDK::Metrics::View::RegisteredView.new(
+        'other_counter',
+        aggregation: OpenTelemetry::SDK::Metrics::Aggregation::LastValue.new
+      )
+
+      metric_stream.register_view(non_matching_view)
+
+      _(metric_stream.instance_variable_get(:@registered_views)).must_be_empty
+    end
+
+    it 'does not register the same view twice' do
+      metric_stream.register_view(matching_view)
+      metric_stream.register_view(matching_view)
+
+      _(metric_stream.instance_variable_get(:@registered_views).size).must_equal 1
+    end
+
+    it 'keeps the data points of previously registered views' do
+      metric_stream.register_view(matching_view)
+      metric_stream.update(10, {})
+
+      wildcard_view = OpenTelemetry::SDK::Metrics::View::RegisteredView.new(
+        '*',
+        aggregation: OpenTelemetry::SDK::Metrics::Aggregation::Sum.new
+      )
+      metric_stream.register_view(wildcard_view)
+
+      registered_views = metric_stream.instance_variable_get(:@registered_views)
+
+      _(registered_views.size).must_equal 2
+      _(registered_views[matching_view].values.first.value).must_equal 10
+      _(registered_views[wildcard_view]).must_be_empty
+    end
+
+    it 'aggregates subsequent measurements with the newly registered view' do
+      metric_stream.update(1, {})
+      metric_stream.register_view(matching_view)
+      metric_stream.update(2, {})
+
+      metric_data = metric_stream.collect(0, 1)
+
+      _(metric_data.size).must_equal 1
+      _(metric_data.first.data_points.first.value).must_equal 2 # reported the metrics only from the newly registered view
     end
   end
 

@@ -251,6 +251,47 @@ describe OpenTelemetry::SDK::Metrics::Meter do
     end
   end
 
+  describe '#add_metric_reader' do
+    # Instrument creation takes the meter mutex and then the meter provider mutex.
+    # Registering a reader runs under the provider mutex, so taking the meter mutex
+    # there would invert the lock order and deadlock.
+    it 'does not acquire the meter mutex' do
+      meter.create_counter('a_counter')
+      meter_mutex = meter.instance_variable_get(:@mutex)
+
+      holder = Thread.new { meter_mutex.synchronize { sleep 1 } }
+      sleep 0.1 until meter_mutex.locked?
+
+      registration = Thread.new do
+        OpenTelemetry.meter_provider.add_metric_reader(OpenTelemetry::SDK::Metrics::Export::MetricReader.new)
+      end
+
+      _(registration.join(0.5)).wont_be_nil('add_metric_reader blocked on the meter mutex, which deadlocks against instrument creation')
+    ensure
+      holder&.kill
+      registration&.kill
+    end
+  end
+
+  describe '#add_view' do
+    # add_view does not take the meter mutex, so it can land after an instrument's streams
+    # are built but before its descriptor is stored.
+    it 'applies a view added while an instrument is being created' do
+      meter_provider = OpenTelemetry::SDK::Metrics::MeterProvider.new
+      meter_provider.add_metric_reader(OpenTelemetry::SDK::Metrics::Export::InMemoryMetricPullExporter.new)
+      meter_provider.define_singleton_method(:register_synchronous_instrument) do |instrument|
+        super(instrument)
+        add_view('a_counter', aggregation: OpenTelemetry::SDK::Metrics::Aggregation::Drop.new)
+      end
+
+      counter = meter_provider.meter('view_during_creation').create_counter('a_counter')
+
+      view = meter_provider.registered_views.first
+      streams = counter.instance_variable_get(:@metric_streams)
+      _(streams.map { |stream| stream.instance_variable_get(:@registered_views).keys }).must_equal([[view]])
+    end
+  end
+
   describe 'duplicate instrument registration' do
     let(:meter_provider) { OpenTelemetry::SDK::Metrics::MeterProvider.new }
     let(:meter) { meter_provider.meter('duplicate_registration') }

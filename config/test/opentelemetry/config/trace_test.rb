@@ -67,6 +67,23 @@ describe OpenTelemetry::Config do
         end
       end
 
+      it 'percent-decodes headers_list names and values' do
+        with_config(<<~YAML) do |path|
+          file_format: "1.0"
+          tracer_provider:
+            processors:
+              - batch:
+                  exporter:
+                    otlp_http:
+                      headers_list: "Authorization=Bearer%20token"
+        YAML
+          sdk = OpenTelemetry::Config.configure_from_file(path)
+          exporter = sdk.tracer_provider.instance_variable_get(:@span_processors).first.instance_variable_get(:@exporter)
+
+          _(exporter.instance_variable_get(:@headers)['Authorization']).must_equal 'Bearer token'
+        end
+      end
+
       it 'forwards batch tuning parameters to the processor' do
         with_config(<<~YAML) do |path|
           file_format: "1.0"
@@ -159,6 +176,24 @@ describe OpenTelemetry::Config do
             _(http.key).must_be_nil
           end
         end
+      end
+    end
+
+    it 'builds an OTLP HTTP exporter when otlp_http has no properties' do
+      with_config(<<~YAML) do |path|
+        file_format: "1.0"
+        tracer_provider:
+          processors:
+            - simple:
+                exporter:
+                  otlp_http:
+      YAML
+        sdk = OpenTelemetry::Config.configure_from_file(path)
+        processors = sdk.tracer_provider.instance_variable_get(:@span_processors)
+        exporter = processors[0].instance_variable_get(:@span_exporter)
+
+        _(exporter).must_be_instance_of OpenTelemetry::Exporter::OTLP::Exporter
+        _(exporter.instance_variable_get(:@uri).to_s).must_equal 'http://localhost:4318/v1/traces'
       end
     end
 
@@ -290,6 +325,24 @@ describe OpenTelemetry::Config do
           sampler = OpenTelemetry.tracer_provider.sampler
 
           _(sampler.description).must_match(/0.25/)
+        end
+      end
+
+      it 'uses TraceIdRatioBased with the default ratio when trace_id_ratio_based has no properties' do
+        with_config(<<~YAML) do |path|
+          file_format: "1.0"
+          tracer_provider:
+            processors:
+              - simple:
+                  exporter:
+                    console:
+            sampler:
+              trace_id_ratio_based:
+        YAML
+          sdk = OpenTelemetry::Config.configure_from_file(path)
+          sampler = sdk.tracer_provider.sampler
+
+          _(sampler.description).must_equal 'TraceIdRatioBased{1.000000}'
         end
       end
 

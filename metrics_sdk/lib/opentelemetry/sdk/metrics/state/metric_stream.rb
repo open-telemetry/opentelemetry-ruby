@@ -29,7 +29,8 @@ module OpenTelemetry
             instrumentation_scope,
             aggregation,
             exemplar_filter,
-            exemplar_reservoir
+            exemplar_reservoir,
+            default_aggregation: nil
           )
             @name = name
             @description = description
@@ -37,14 +38,39 @@ module OpenTelemetry
             @instrument_kind = instrument_kind
             @meter_provider = meter_provider
             @instrumentation_scope = instrumentation_scope
-            @default_aggregation = aggregation
+            @default_aggregation = aggregation || build_aggregation(default_aggregation, exemplar_reservoir)
             @data_points = {}
             @registered_views = {}
             @exemplar_filter = exemplar_filter
             @exemplar_reservoir = exemplar_reservoir
+            @mutex = Mutex.new
 
             find_registered_view
-            @mutex = Mutex.new
+          end
+
+          # Builds this stream's aggregation from the metric reader's preferred
+          # aggregation classes, falling back to the spec defaults.
+          #
+          # @param [Hash{Symbol => Class}, nil] preferred aggregation classes by instrument kind
+          # @param [Object, nil] exemplar_reservoir the instrument's exemplar reservoir
+          # @return [Object] a new aggregation, owned by this stream
+          def build_aggregation(preferred, exemplar_reservoir)
+            defaults = OpenTelemetry::SDK::Metrics::Export::MetricReader::DEFAULT_AGGREGATION
+            aggregation_class = (preferred || defaults)[@instrument_kind] || defaults[@instrument_kind]
+
+            if aggregation_class.nil?
+              OpenTelemetry.logger.warn("Unknown instrument kind: #{@instrument_kind}, defaulting to Drop aggregation")
+              aggregation_class = OpenTelemetry::SDK::Metrics::Aggregation::Drop
+            end
+
+            kwargs = { exemplar_reservoir: exemplar_reservoir }
+            if aggregation_class <= OpenTelemetry::SDK::Metrics::Aggregation::Sum
+              kwargs[:monotonic] = %i[counter observable_counter].include?(@instrument_kind)
+              kwargs[:instrument_kind] = @instrument_kind
+              kwargs[:aggregation_temporality] = :cumulative if %i[up_down_counter observable_up_down_counter].include?(@instrument_kind)
+            end
+
+            aggregation_class.new(**kwargs)
           end
 
           # Returns a snapshot of this stream's aggregated metric data.
@@ -86,15 +112,14 @@ module OpenTelemetry
               end
             else
               @registered_views.each do |view, data_points|
-                resolved_cardinality_limit = resolve_cardinality_limit(view)
-                @mutex.synchronize do
-                  attributes ||= {}
-                  attributes.merge!(view.attribute_keys)
+                next unless view.valid_aggregation?
 
-                  if view.valid_aggregation?
-                    exemplar_offer = should_offer_exemplar?(value, attributes)
-                    view.aggregation.update(value, attributes, data_points, resolved_cardinality_limit, exemplar_offer: exemplar_offer)
-                  end
+                resolved_cardinality_limit = resolve_cardinality_limit(view)
+                view_attributes = view.filter_attributes(attributes)
+
+                @mutex.synchronize do
+                  exemplar_offer = should_offer_exemplar?(value, view_attributes)
+                  view.aggregation.update(value, view_attributes, data_points, resolved_cardinality_limit, exemplar_offer: exemplar_offer)
                 end
               end
             end
@@ -126,7 +151,22 @@ module OpenTelemetry
           def find_registered_view
             return if @meter_provider.nil?
 
-            @meter_provider.registered_views.each { |view| @registered_views[view] = {} if view.match_instrument?(self) }
+            @meter_provider.registered_views.each { |view| register_view(view) }
+          end
+
+          # Caches view if it matches this instrument, so that views registered with the
+          # {MeterProvider} after this stream was created still apply to this stream.
+          #
+          # Measurements that were already aggregated by the default aggregation are not
+          # re-aggregated into the view.
+          def register_view(view)
+            return unless view.match_instrument?(self)
+
+            @mutex.synchronize do
+              return if @registered_views.key?(view)
+
+              @registered_views = @registered_views.merge(view => {})
+            end
           end
 
           # Returns whether this stream has no data points to export.

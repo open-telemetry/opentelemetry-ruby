@@ -55,7 +55,7 @@ describe OpenTelemetry::Config do
         OpenTelemetry::Config.stub(:run_detector, fake_resource) do
           result = OpenTelemetry::Config.send(:build_detected_attributes, detection_cfg)
 
-          _(result).must_equal('process.runtime.name' => 'ruby')
+          _(result).must_equal({ 'process.runtime.name' => 'ruby' })
           _(result).wont_include('process.pid')
           _(result).wont_include('other.key')
         end
@@ -463,6 +463,21 @@ describe OpenTelemetry::Config do
                                .instance_variable_get(:@resource)
                                .attribute_enumerator.to_h
           _(attrs['service.name']).must_equal 'schema-test'
+        end
+      end
+
+      it 'warns that schema_url is not supported' do
+        OpenTelemetry::TestHelpers.with_test_logger do |log_stream|
+          with_config(<<~YAML) do |path|
+            file_format: "1.0"
+            resource:
+              schema_url: "https://opentelemetry.io/schemas/1.21.0"
+            #{TRACER_PROVIDER_YAML}
+          YAML
+            OpenTelemetry::Config.configure_from_file(path)
+          end
+
+          _(log_stream.string).must_match(/schema_url is not supported; ignoring/)
         end
       end
     end
