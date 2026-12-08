@@ -250,6 +250,7 @@ The following settings are not supported. They are ignored with a warning, or th
 - per-instrument-kind `cardinality_limits`; only `default` applies
 - exporter `temporality_preference`, `default_histogram_aggregation`, and `encoding: json`
 - view `stream.name`, `stream.description`, `stream.attribute_keys`, and `selector.meter_schema_url`
+
 ### Logs
 
 Logs support is optional. Add `opentelemetry-logs-sdk` to your Gemfile, along with `opentelemetry-exporter-otlp-logs` if you use the `otlp_http` exporter, and require them before calling `configure`. If a required gem isn't loaded, the logger provider or processor that needs it is skipped with a warning.
