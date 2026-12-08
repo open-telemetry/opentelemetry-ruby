@@ -29,7 +29,7 @@ jobs:
       # restrict checks to pull requests to avoid issues blocking the merge queue
       - name: Validate conventional commit style title
         if: ${{ github.event_name == 'pull_request' }}
-        uses: amannn/action-semantic-pull-request@2252a14e810aa9b85c2d560bd7070c802206ecf6 # v6.1.2
+        uses: amannn/action-semantic-pull-request@66e72920af32222769c386d81f89656ebcb6d6d5 # v6.1.4
         id: lint_pr_title
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -55,7 +55,7 @@ jobs:
           echo "Title: $TITLE" > pr_title.md
       - name: Check PR Title spelling
         if: ${{ steps.lint_pr_title.outputs.scope != 'deps' }}
-        uses: streetsidesoftware/cspell-action@ce1816e4ce36532956ac6e983737392774b6e169 # v9.2.0
+        uses: streetsidesoftware/cspell-action@6775881c37fa4d293f36b318316d59d03c839b39 # v9.3.0
         with:
           config: .cspell.yml
           suggestions: true
