@@ -109,10 +109,7 @@ module OpenTelemetry
                                                  .group_by(&:instrumentation_scope)
                                                  .map do |instrumentation_scope, metrics|
                                                    Opentelemetry::Proto::Metrics::V1::ScopeMetrics.new(
-                                                     scope: Opentelemetry::Proto::Common::V1::InstrumentationScope.new(
-                                                       name: instrumentation_scope.name,
-                                                       version: instrumentation_scope.version
-                                                     ),
+                                                     scope: as_otlp_instrumentation_scope(instrumentation_scope),
                                                      metrics: metrics.map { |sd| as_otlp_metrics(sd) }
                                                    )
                                                  end
@@ -156,10 +153,7 @@ module OpenTelemetry
                                              .group_by(&:instrumentation_scope)
                                              .map do |il, sds|
                                                Opentelemetry::Proto::Trace::V1::ScopeSpans.new(
-                                                 scope: Opentelemetry::Proto::Common::V1::InstrumentationScope.new(
-                                                   name: il.name,
-                                                   version: il.version
-                                                 ),
+                                                 scope: as_otlp_instrumentation_scope(il),
                                                  spans: sds.map { |sd| as_otlp_span(sd) }
                                                )
                                              end
@@ -441,6 +435,14 @@ module OpenTelemetry
           when :consumer then Opentelemetry::Proto::Trace::V1::Span::SpanKind::SPAN_KIND_CONSUMER
           else Opentelemetry::Proto::Trace::V1::Span::SpanKind::SPAN_KIND_UNSPECIFIED
           end
+        end
+
+        def as_otlp_instrumentation_scope(scope)
+          Opentelemetry::Proto::Common::V1::InstrumentationScope.new(
+            name: scope.name,
+            version: scope.version,
+            attributes: (scope.attributes if scope.respond_to?(:attributes))&.map { |k, v| as_otlp_key_value(k, v) }
+          )
         end
 
         def as_otlp_key_value(key, value)
