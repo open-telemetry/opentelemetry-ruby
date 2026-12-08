@@ -1,5 +1,9 @@
 # Release History: opentelemetry-config
 
+### v0.2.1 / 2026-12-08
+
+* DOCS: Define example-dir link reference (#2516)
+
 ### v0.2.0 / 2026-10-20
 
 * ADDED: Add declarative configuration for logger_provider (#2439)
