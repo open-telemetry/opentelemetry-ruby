@@ -60,7 +60,7 @@ describe OpenTelemetry::SDK::Metrics::Aggregation::ExponentialBucketHistogram do
       _(exphdps[0].negative.counts).must_equal([0])
       _(exphdps[0].zero_threshold).must_equal(0)
 
-      _(exphdps[1].attributes).must_equal('foo' => 'bar')
+      _(exphdps[1].attributes).must_equal({ 'foo' => 'bar' })
       _(exphdps[1].count).must_equal(2)
       _(exphdps[1].sum).must_equal(3.12)
       _(exphdps[1].min).must_equal(1.45)
@@ -77,6 +77,20 @@ describe OpenTelemetry::SDK::Metrics::Aggregation::ExponentialBucketHistogram do
       exphdps = expbh.collect(start_time, end_time, data_points)
       _(exphdps[0]).must_respond_to(:flags)
       _(exphdps[0].flags).must_equal(0)
+    end
+
+    it 'ignores non-normal values (NaN, +Inf, -Inf) so they do not pollute sum/min/max/count' do
+      expbh.update(1, {}, data_points, cardinality_limit)
+      expbh.update(Float::NAN, {}, data_points, cardinality_limit)
+      expbh.update(Float::INFINITY, {}, data_points, cardinality_limit)
+      expbh.update(-Float::INFINITY, {}, data_points, cardinality_limit)
+      expbh.update(2, {}, data_points, cardinality_limit)
+
+      exphdps = expbh.collect(start_time, end_time, data_points)
+      _(exphdps[0].count).must_equal(2)
+      _(exphdps[0].sum).must_equal(3)
+      _(exphdps[0].min).must_equal(1)
+      _(exphdps[0].max).must_equal(2)
     end
 
     it 'rescales with alternating growth 0' do
