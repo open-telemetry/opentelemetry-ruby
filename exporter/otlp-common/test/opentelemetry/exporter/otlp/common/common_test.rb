@@ -55,6 +55,15 @@ describe OpenTelemetry::Exporter::OTLP::Common do
         _(log_stream.string).must_match(/unsupported OTLP AnyValue type: Symbol/)
       end
     end
+
+    it 'does not report an omitted body as an unsupported value' do
+      OpenTelemetry::TestHelpers.with_test_logger do |log_stream|
+        result = OpenTelemetry::Exporter::OTLP::Common.send(:as_otlp_any_value, nil)
+
+        _(result).must_be_kind_of(Opentelemetry::Proto::Common::V1::AnyValue)
+        _(log_stream.string).must_equal('')
+      end
+    end
   end
 
   describe '#as_otlp_trace_flags' do
