@@ -1,5 +1,9 @@
 # Release History: opentelemetry-api
 
+### v1.12.0 / 2026-12-08
+
+* ADDED: Add schema_url support to instrumentation scope for tracers (#2402)
+
 ### v1.11.1 / 2026-09-15
 
 * FIXED: Enforce W3C Baggage limits on the extract path (#2298)
