@@ -468,6 +468,5 @@ describe OpenTelemetry::SDK::Metrics::Meter do
       _(snapshots.map(&:name)).must_equal(['requestCount'])
       _(snapshots.first.data_points.first.value).must_equal(3)
     end
-
   end
 end
