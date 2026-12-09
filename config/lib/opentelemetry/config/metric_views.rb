@@ -27,7 +27,6 @@ module OpenTelemetry
         Metrics.warn_unsupported('selector.meter_schema_url') if selector.meter_schema_url
         Metrics.warn_unsupported('stream.name') if stream.name
         Metrics.warn_unsupported('stream.description') if stream.description
-        Metrics.warn_unsupported('stream.attribute_keys') if stream.attribute_keys
 
         opts = {
           aggregation: build_aggregation(stream.aggregation, type),
@@ -35,10 +34,30 @@ module OpenTelemetry
           unit: selector.unit,
           meter_name: selector.meter_name,
           meter_version: selector.meter_version,
+          attribute_keys: build_attribute_keys(stream.attribute_keys),
           aggregation_cardinality_limit: stream.aggregation_cardinality_limit
         }.compact
 
         meter_provider.add_view(selector.instrument_name, **opts)
+      end
+
+      # Returns the view's attribute_keys option, or nil when unset or unsupported.
+      # The SDK matches keys exactly, so wildcard patterns are ignored.
+      def build_attribute_keys(cfg)
+        return unless cfg
+
+        unless OpenTelemetry::SDK::Metrics::View::RegisteredView.method_defined?(:filter_attributes)
+          Metrics.warn_unsupported('stream.attribute_keys (requires opentelemetry-metrics-sdk >= 0.23.0)')
+          return
+        end
+
+        keys = Array(cfg.included) + Array(cfg.excluded)
+        if keys.any? { |key| key.match?(/[*?]/) }
+          Metrics.warn_unsupported('stream.attribute_keys wildcard patterns')
+          return
+        end
+
+        { included: cfg.included, excluded: cfg.excluded }.compact
       end
 
       # Converts a schema instrument type to the SDK instrument kind symbol.

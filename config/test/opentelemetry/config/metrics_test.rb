@@ -538,6 +538,46 @@ describe OpenTelemetry::Config do
         _(snapshots[0].data_points.map(&:attributes)).must_include('otel.metric.overflow' => true)
       end
 
+      it 'keeps only the included and not excluded attribute keys' do
+        configure(<<~YAML)
+          file_format: "1.0"
+          meter_provider:
+            views:
+              - selector:
+                  instrument_name: requests
+                  instrument_type: counter
+                stream:
+                  attribute_keys:
+                    included: [route, method]
+                    excluded: [method]
+        YAML
+
+        snapshots = record do |meter|
+          meter.create_counter('requests').add(1, attributes: { 'route' => '/a', 'method' => 'GET', 'host' => 'x' })
+        end
+
+        _(snapshots[0].data_points.map(&:attributes)).must_equal [{ 'route' => '/a' }]
+      end
+
+      it 'ignores attribute_keys with wildcard patterns with a warning' do
+        OpenTelemetry::TestHelpers.with_test_logger do |log_stream|
+          configure(<<~YAML)
+            file_format: "1.0"
+            meter_provider:
+              views:
+                - selector:
+                    instrument_name: requests
+                    instrument_type: counter
+                  stream:
+                    attribute_keys:
+                      excluded: [http.*]
+          YAML
+
+          _(log_stream.string).must_match(/Ignoring unsupported meter_provider setting: stream.attribute_keys wildcard patterns/)
+        end
+        _(views[0].instance_variable_get(:@options)).wont_include :attribute_keys
+      end
+
       it 'discards measurements for a drop view' do
         configure(<<~YAML)
           file_format: "1.0"
@@ -608,13 +648,11 @@ describe OpenTelemetry::Config do
                   stream:
                     name: renamed
                     description: renamed description
-                    attribute_keys:
-                      included: [route]
                     aggregation:
                       drop: {}
           YAML
 
-          %w[selector.meter_schema_url stream.name stream.description stream.attribute_keys].each do |setting|
+          %w[selector.meter_schema_url stream.name stream.description].each do |setting|
             _(log_stream.string).must_match(/Ignoring unsupported meter_provider setting: #{Regexp.escape(setting)}/)
           end
         end
