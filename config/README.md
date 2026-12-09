@@ -239,7 +239,7 @@ meter_provider:
             boundaries: [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5]
 ```
 
-Supported readers: `periodic`. Supported exporters: `console`, `otlp_http`. Supported view aggregations: `default`, `drop`, `sum`, `last_value`, `explicit_bucket_histogram`, `base2_exponential_bucket_histogram`. A view with the `default` aggregation, or no aggregation, must set `selector.instrument_type`.
+Supported readers: `periodic`. Supported exporters: `console`, `otlp_http`. Supported view aggregations: `default`, `drop`, `sum`, `last_value`, `explicit_bucket_histogram`, `base2_exponential_bucket_histogram`. A view with the `default` aggregation, or no aggregation, must set `selector.instrument_type`. View `stream.attribute_keys` matches keys exactly; wildcard patterns are not supported.
 
 Settings omitted from `meter_provider` use the metrics SDK and exporter defaults, which read `OTEL_*` environment variables.
 
@@ -248,8 +248,8 @@ The following settings are not supported. They are ignored with a warning, or th
 - `pull` readers and the `otlp_grpc` and `otlp_file/development` exporters
 - `producers`
 - per-instrument-kind `cardinality_limits`; only `default` applies
-- exporter `temporality_preference`, `default_histogram_aggregation`, and `encoding: json`
-- view `stream.name`, `stream.description`, `stream.attribute_keys`, and `selector.meter_schema_url`
+- exporter `temporality_preference` and `encoding: json`
+- view `stream.name`, `stream.description`, and `selector.meter_schema_url`
 
 ### Logs
 

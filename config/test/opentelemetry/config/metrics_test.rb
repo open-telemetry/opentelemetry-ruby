@@ -195,7 +195,7 @@ describe OpenTelemetry::Config do
         _(readers.size).must_equal 1
       end
 
-      it 'warns that temporality_preference and default_histogram_aggregation are ignored' do
+      it 'warns that temporality_preference is ignored' do
         OpenTelemetry::TestHelpers.with_test_logger do |log_stream|
           configure(<<~YAML)
             file_format: "1.0"
@@ -205,13 +205,25 @@ describe OpenTelemetry::Config do
                     exporter:
                       console:
                         temporality_preference: delta
-                        default_histogram_aggregation: base2_exponential_bucket_histogram
           YAML
 
           _(log_stream.string).must_match(/Ignoring unsupported meter_provider setting: temporality_preference/)
-          _(log_stream.string).must_match(/Ignoring unsupported meter_provider setting: default_histogram_aggregation/)
         end
         _(readers.size).must_equal 1
+      end
+
+      it 'applies default_histogram_aggregation' do
+        configure(<<~YAML)
+          file_format: "1.0"
+          meter_provider:
+            readers:
+              - periodic:
+                  exporter:
+                    console:
+                      default_histogram_aggregation: base2_exponential_bucket_histogram
+        YAML
+
+        _(readers[0].default_aggregation[:histogram]).must_equal OpenTelemetry::SDK::Metrics::Aggregation::ExponentialBucketHistogram
       end
     end
 
@@ -327,6 +339,39 @@ describe OpenTelemetry::Config do
 
           _(log_stream.string).must_match(/Ignoring unsupported meter_provider setting: temporality_preference/)
         end
+      end
+
+      it 'applies default_histogram_aggregation over the environment variable' do
+        OpenTelemetry::TestHelpers.with_env('OTEL_EXPORTER_OTLP_METRICS_DEFAULT_HISTOGRAM_AGGREGATION' => 'base2_exponential_bucket_histogram') do
+          configure(<<~YAML)
+            file_format: "1.0"
+            meter_provider:
+              readers:
+                - periodic:
+                    exporter:
+                      otlp_http:
+                        default_histogram_aggregation: explicit_bucket_histogram
+          YAML
+        end
+
+        _(readers[0].default_aggregation[:histogram]).must_equal OpenTelemetry::SDK::Metrics::Aggregation::ExplicitBucketHistogram
+      end
+
+      it 'ignores an unknown default_histogram_aggregation with a warning' do
+        OpenTelemetry::TestHelpers.with_test_logger do |log_stream|
+          configure(<<~YAML)
+            file_format: "1.0"
+            meter_provider:
+              readers:
+                - periodic:
+                    exporter:
+                      otlp_http:
+                        default_histogram_aggregation: bogus
+          YAML
+
+          _(log_stream.string).must_match(/Unknown default_histogram_aggregation bogus/)
+        end
+        _(exporter).must_be_instance_of OpenTelemetry::Exporter::OTLP::Metrics::MetricsExporter
       end
 
       it 'skips the reader with a warning when opentelemetry-exporter-otlp-metrics is not loaded' do

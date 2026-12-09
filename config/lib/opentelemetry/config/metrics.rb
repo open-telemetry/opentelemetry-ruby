@@ -79,13 +79,14 @@ module OpenTelemetry
 
         if exp_cfg.console
           configured += 1
-          warn_unsupported_exporter_options(exp_cfg.console)
-          exporter = OpenTelemetry::SDK::Metrics::Export::ConsoleMetricPullExporter.new
+          warn_unsupported('temporality_preference') if exp_cfg.console.temporality_preference
+          console = OpenTelemetry::SDK::Metrics::Export::ConsoleMetricPullExporter
+          exporter = console.new(**default_aggregation_option(console, exp_cfg.console.default_histogram_aggregation))
         end
 
         if exp_cfg.otlp_http
           configured += 1
-          warn_unsupported_exporter_options(exp_cfg.otlp_http)
+          warn_unsupported('temporality_preference') if exp_cfg.otlp_http.temporality_preference
           exporter = build_otlp_http_metric_exporter(exp_cfg.otlp_http)
         end
 
@@ -104,6 +105,7 @@ module OpenTelemetry
 
         warn_unsupported('encoding: json') if cfg.encoding == 'json'
 
+        exporter_class = OpenTelemetry::Exporter::OTLP::Metrics::MetricsExporter
         headers = OTLP.headers_to_hash(cfg)
         opts = {
           endpoint: cfg.endpoint,
@@ -114,14 +116,31 @@ module OpenTelemetry
           compression: cfg.compression,
           timeout: cfg.timeout && (cfg.timeout / 1000.0)
         }.compact
+        opts.merge!(default_aggregation_option(exporter_class, cfg.default_histogram_aggregation))
 
-        OpenTelemetry::Exporter::OTLP::Metrics::MetricsExporter.new(**opts)
+        exporter_class.new(**opts)
       end
 
-      # Warns about exporter options the metrics SDK can't apply per reader.
-      def warn_unsupported_exporter_options(cfg)
-        warn_unsupported('temporality_preference') if cfg.temporality_preference
-        warn_unsupported('default_histogram_aggregation') if cfg.default_histogram_aggregation
+      # Returns the exporter's default_aggregation option for the configured
+      # histogram aggregation, or an empty Hash when unset or unsupported.
+      def default_aggregation_option(exporter_class, name)
+        return {} unless name
+
+        unless exporter_class.instance_method(:initialize).parameters.any? { |_, param| param == :default_aggregation }
+          warn_unsupported("default_histogram_aggregation (not supported by #{exporter_class})")
+          return {}
+        end
+
+        a = OpenTelemetry::SDK::Metrics::Aggregation
+        histogram = case name
+                    when 'explicit_bucket_histogram' then a::ExplicitBucketHistogram
+                    when 'base2_exponential_bucket_histogram' then a::ExponentialBucketHistogram
+                    else
+                      OpenTelemetry.logger.warn("Unknown default_histogram_aggregation #{name}. Ignoring.")
+                      return {}
+                    end
+
+        { default_aggregation: { histogram: histogram } }
       end
 
       # Returns the reader-wide cardinality limit. The SDK applies one limit per
