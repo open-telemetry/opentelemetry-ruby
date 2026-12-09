@@ -1,5 +1,12 @@
 # Release History: opentelemetry-metrics-sdk
 
+### v0.23.0 / 2026-12-08
+
+* BREAKING CHANGE: Add the attribute_keys filter for view (#2426)
+* ADDED: Add metrics producer and filter (#2418)
+* FIXED: Add the attribute_keys filter for view (#2426)
+* FIXED: Register_view late will apply to all meters (#2425)
+
 ### v0.22.1 / 2026-12-01
 
 * FIXED: Declare required common dependency (#2489)

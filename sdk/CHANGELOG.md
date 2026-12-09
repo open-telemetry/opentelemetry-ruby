@@ -1,5 +1,9 @@
 # Release History: opentelemetry-sdk
 
+### v1.14.0 / 2026-12-08
+
+* ADDED: Add schema_url support to instrumentation scope for tracers (#2402)
+
 ### v1.13.1 / 2026-09-15
 
 * DOCS: Document custom error handlers (#2264)
