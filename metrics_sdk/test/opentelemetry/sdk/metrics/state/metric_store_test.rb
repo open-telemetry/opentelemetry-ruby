@@ -19,6 +19,32 @@ describe OpenTelemetry::SDK::Metrics::State::MetricStore do
     end
   end
 
+  describe '#add_metric_stream cardinality limit' do
+    def stream_of(kind)
+      OpenTelemetry::SDK::Metrics::State::MetricStream.new(
+        'name', 'description', 'unit', kind, meter_provider, instrumentation_scope, aggregation, nil, nil
+      )
+    end
+
+    def limit_of(stream)
+      stream.send(:resolve_cardinality_limit, nil)
+    end
+
+    it 'applies an Integer limit to every instrument kind' do
+      store = OpenTelemetry::SDK::Metrics::State::MetricStore.new(cardinality_limit: 7)
+      streams = %i[counter histogram].map { |k| stream_of(k).tap { |s| store.add_metric_stream(s) } }
+      _(streams.map { |s| limit_of(s) }).must_equal([7, 7])
+    end
+
+    it 'applies a Hash limit by instrument kind and defaults omitted kinds' do
+      store = OpenTelemetry::SDK::Metrics::State::MetricStore.new(cardinality_limit: { counter: 5 })
+      counter = stream_of(:counter).tap { |s| store.add_metric_stream(s) }
+      histogram = stream_of(:histogram).tap { |s| store.add_metric_stream(s) }
+      _(limit_of(counter)).must_equal(5)
+      _(limit_of(histogram)).must_equal(OpenTelemetry::SDK::Metrics::State::MetricStream::DEFAULT_CARDINALITY_LIMIT)
+    end
+  end
+
   describe '#collect' do
     it 'returns empty array when no metric streams are added' do
       snapshot = metric_store.collect

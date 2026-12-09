@@ -36,8 +36,11 @@ module OpenTelemetry
           #   instrument kind, resolved once at construction.
           attr_reader :default_aggregation
 
-          # @param [optional Integer] aggregation_cardinality_limit The cardinality
-          #   limit applied to the SDK's own metric store.
+          # @param [optional Integer, Hash{Symbol => Integer}] aggregation_cardinality_limit
+          #   The default cardinality limit for streams collected by this reader.
+          #   An Integer applies to every instrument kind. A Hash maps instrument
+          #   kinds (e.g. +:counter+, +:histogram+) to limits; kinds it omits use
+          #   the SDK default of 2000. A view's limit takes precedence.
           # @param [optional Hash{Symbol => Class}] default_aggregation aggregation classes
           #   keyed by instrument kind, applied on top of {DEFAULT_AGGREGATION}.
           # @param [optional Array<MetricProducer>] metric_producers Additional

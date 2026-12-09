@@ -55,7 +55,7 @@ module OpenTelemetry
           def invoke_callback(timeout, attributes)
             if @registered_views.empty?
 
-              resolved_cardinality_limit = @cardinality_limit || DEFAULT_CARDINALITY_LIMIT
+              resolved_cardinality_limit = resolve_cardinality_limit(nil)
               @mutex.synchronize do
                 @callback.each do |cb|
                   value = safe_guard_callback(cb, timeout: timeout)
