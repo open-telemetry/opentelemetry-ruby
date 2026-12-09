@@ -11,7 +11,8 @@ module OpenTelemetry
         counter gauge histogram observable_counter observable_gauge observable_up_down_counter up_down_counter
       ].freeze
       MONOTONIC_INSTRUMENT_TYPES = %i[counter histogram observable_counter].freeze
-      private_constant :INSTRUMENT_TYPES, :MONOTONIC_INSTRUMENT_TYPES
+      UP_DOWN_INSTRUMENT_TYPES = %i[up_down_counter observable_up_down_counter].freeze
+      private_constant :INSTRUMENT_TYPES, :MONOTONIC_INSTRUMENT_TYPES, :UP_DOWN_INSTRUMENT_TYPES
 
       module_function
 
@@ -56,7 +57,7 @@ module OpenTelemetry
         if cfg&.drop
           a::Drop.new
         elsif cfg&.sum
-          a::Sum.new(monotonic: MONOTONIC_INSTRUMENT_TYPES.include?(type))
+          build_sum(type)
         elsif cfg&.last_value
           a::LastValue.new
         elsif (hist = cfg&.explicit_bucket_histogram)
@@ -75,14 +76,20 @@ module OpenTelemetry
         a = OpenTelemetry::SDK::Metrics::Aggregation
 
         case type
-        when :counter then a::Sum.new(monotonic: true)
-        when :observable_counter then a::Sum.new(monotonic: true, instrument_kind: type)
-        when :up_down_counter, :observable_up_down_counter
-          a::Sum.new(aggregation_temporality: :cumulative, monotonic: false)
+        when :counter, :observable_counter, :up_down_counter, :observable_up_down_counter then build_sum(type)
         when :histogram then a::ExplicitBucketHistogram.new
         when :gauge, :observable_gauge then a::LastValue.new
         else raise ArgumentError, 'default aggregation requires selector.instrument_type'
         end
+      end
+
+      # Builds a Sum with the monotonicity and temporality the SDK gives the
+      # instrument type. Up-down counters stay cumulative under any temporality
+      # preference.
+      def build_sum(type)
+        opts = { monotonic: MONOTONIC_INSTRUMENT_TYPES.include?(type), instrument_kind: type }
+        opts[:aggregation_temporality] = :cumulative if UP_DOWN_INSTRUMENT_TYPES.include?(type)
+        OpenTelemetry::SDK::Metrics::Aggregation::Sum.new(**opts)
       end
     end
 

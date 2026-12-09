@@ -487,6 +487,33 @@ describe OpenTelemetry::Config do
         _(views[1].aggregation.monotonic?).must_equal false
       end
 
+      it 'derives sum temporality from the instrument type' do
+        OpenTelemetry::TestHelpers.with_env('OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE' => 'lowmemory') do
+          configure(<<~YAML)
+            file_format: "1.0"
+            meter_provider:
+              views:
+                - selector:
+                    instrument_type: counter
+                  stream:
+                    aggregation:
+                      sum: {}
+                - selector:
+                    instrument_type: observable_counter
+                  stream:
+                    aggregation:
+                      sum: {}
+                - selector:
+                    instrument_type: up_down_counter
+                  stream:
+                    aggregation:
+                      sum: {}
+          YAML
+        end
+
+        _(views.map { |v| v.aggregation.aggregation_temporality }).must_equal %i[delta cumulative cumulative]
+      end
+
       it 'resolves the default aggregation from the instrument type' do
         configure(<<~YAML)
           file_format: "1.0"
