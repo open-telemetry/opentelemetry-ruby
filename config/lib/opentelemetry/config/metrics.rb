@@ -103,7 +103,7 @@ module OpenTelemetry
 
         warn_unsupported('encoding: json') if cfg.encoding == 'json'
 
-        headers = Trace.headers_to_hash(cfg)
+        headers = OTLP.headers_to_hash(cfg)
         opts = {
           endpoint: cfg.endpoint,
           certificate_file: cfg.tls&.ca_file,
