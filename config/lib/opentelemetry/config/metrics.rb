@@ -40,6 +40,7 @@ module OpenTelemetry
         rescue StandardError => e
           OpenTelemetry.logger.warn("Failed to build metric reader: #{e.message}")
         end
+        OpenTelemetry.logger.warn('meter_provider has no metric readers. Metrics will not be exported.') if mp.metric_readers.empty?
 
         mp
       end

@@ -635,6 +635,7 @@ describe OpenTelemetry::Config do
           YAML
 
           _(log_stream.string).must_match(/pull metric readers are not supported/)
+          _(log_stream.string).must_match(/meter_provider has no metric readers/)
         end
         _(readers).must_be_empty
       end
