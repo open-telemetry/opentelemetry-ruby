@@ -231,7 +231,7 @@ describe OpenTelemetry::Exporter::OTLP::Common do
       _(exported.map(&:key)).must_equal(%w[key n])
       _(exported[0].value.string_value).must_equal('value')
       _(exported[1].value.int_value).must_equal(1)
-    end    
+    end
 
     it 'exports no scope attributes for a scope without attributes' do
       legacy_scope = Struct.new(:name, :version).new('scope', '1.0.0')
