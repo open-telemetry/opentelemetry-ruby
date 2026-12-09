@@ -202,6 +202,25 @@ describe OpenTelemetry::Exporter::OTLP::Common do
       _(etsr.resource_spans[0].scope_spans.length).must_equal(2)
     end
 
+    it 'encodes a nil schema_url as an empty string' do
+      scope = OpenTelemetry::SDK::InstrumentationScope.new('scope', '1.0.0')
+      span_data = OpenTelemetry::TestHelpers.create_span_data(instrumentation_scope: scope)
+
+      etsr = OpenTelemetry::Exporter::OTLP::Common.as_etsr([span_data])
+
+      _(etsr.resource_spans[0].scope_spans[0].schema_url).must_equal('')
+    end
+
+    it 'sets schema_url on scope_spans when the instrumentation scope declares one' do
+      schema_url = 'https://opentelemetry.io/schemas/1.43.0'
+      scope = OpenTelemetry::SDK::InstrumentationScope.new('scope', '1.0.0', nil, schema_url)
+      span_data = OpenTelemetry::TestHelpers.create_span_data(instrumentation_scope: scope)
+
+      etsr = OpenTelemetry::Exporter::OTLP::Common.as_etsr([span_data])
+
+      _(etsr.resource_spans[0].scope_spans[0].schema_url).must_equal(schema_url)
+    end
+
     it 'exports instrumentation scope attributes' do
       scope = OpenTelemetry::SDK::InstrumentationScope.new('scope', '1.0.0', { 'key' => 'value', 'n' => 1 })
       span_data = OpenTelemetry::TestHelpers.create_span_data(instrumentation_scope: scope)
@@ -212,20 +231,27 @@ describe OpenTelemetry::Exporter::OTLP::Common do
       _(exported.map(&:key)).must_equal(%w[key n])
       _(exported[0].value.string_value).must_equal('value')
       _(exported[1].value.int_value).must_equal(1)
-    end
+    end    
 
     it 'exports no scope attributes for a scope without attributes' do
       legacy_scope = Struct.new(:name, :version).new('scope', '1.0.0')
       span_data = OpenTelemetry::TestHelpers.create_span_data(instrumentation_scope: legacy_scope)
 
       etsr = OpenTelemetry::Exporter::OTLP::Common.as_etsr([span_data])
-
       _(etsr.resource_spans[0].scope_spans[0].scope.attributes).must_be_empty
+    end
+
+    it 'encodes an empty string schema_url when the instrumentation scope predates schema_url support' do
+      legacy_scope = Struct.new(:name, :version).new('scope', '1.0.0')
+      span_data = OpenTelemetry::TestHelpers.create_span_data(instrumentation_scope: legacy_scope)
+
+      etsr = OpenTelemetry::Exporter::OTLP::Common.as_etsr([span_data])
+      _(etsr.resource_spans[0].scope_spans[0].schema_url).must_equal('')
     end
 
     it 'translates all the things' do
       OpenTelemetry.tracer_provider = OpenTelemetry::SDK::Trace::TracerProvider.new(resource: OpenTelemetry::SDK::Resources::Resource.telemetry_sdk)
-      tracer = OpenTelemetry.tracer_provider.tracer('tracer', 'v0.0.1')
+      tracer = OpenTelemetry.tracer_provider.tracer('tracer', 'v0.0.1', schema_url: 'https://opentelemetry.io/schemas/1.45.0')
       other_tracer = OpenTelemetry.tracer_provider.tracer('other_tracer')
 
       trace_id = OpenTelemetry::Trace.generate_trace_id
@@ -287,6 +313,7 @@ describe OpenTelemetry::Exporter::OTLP::Common do
                     name: 'tracer',
                     version: 'v0.0.1'
                   ),
+                  schema_url: 'https://opentelemetry.io/schemas/1.45.0',
                   spans: [
                     Opentelemetry::Proto::Trace::V1::Span.new(
                       trace_id: trace_id,

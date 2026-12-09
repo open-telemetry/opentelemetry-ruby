@@ -140,7 +140,7 @@ module OpenTelemetry
         #
         # @return [Opentelemetry::Proto::Collector::Trace::V1::ExportTraceServiceRequest]
         #   returns an ETSR of the provided span data
-        def as_etsr(span_data)
+        def as_etsr(span_data) # rubocop:disable Metrics/MethodLength
           Opentelemetry::Proto::Collector::Trace::V1::ExportTraceServiceRequest.new(
             resource_spans: span_data
                             .group_by(&:resource)
@@ -154,6 +154,7 @@ module OpenTelemetry
                                              .map do |il, sds|
                                                Opentelemetry::Proto::Trace::V1::ScopeSpans.new(
                                                  scope: as_otlp_instrumentation_scope(il),
+                                                 schema_url: (il.schema_url if il.respond_to?(:schema_url)) || '',
                                                  spans: sds.map { |sd| as_otlp_span(sd) }
                                                )
                                              end
