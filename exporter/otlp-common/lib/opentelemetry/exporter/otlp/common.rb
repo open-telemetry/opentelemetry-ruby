@@ -60,12 +60,9 @@ module OpenTelemetry
                                ),
                                scope_logs: log_record_datas
                                            .group_by(&:instrumentation_scope)
-                                           .map do |il, lrd|
+                                           .map do |is, lrd|
                                              Opentelemetry::Proto::Logs::V1::ScopeLogs.new(
-                                               scope: Opentelemetry::Proto::Common::V1::InstrumentationScope.new(
-                                                 name: il.name,
-                                                 version: il.version
-                                               ),
+                                               scope: as_otlp_instrumentation_scope(is),
                                                log_records: lrd.map { |lr| as_otlp_log_record(lr) }
                                              )
                                            end
