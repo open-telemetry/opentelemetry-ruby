@@ -66,6 +66,8 @@ module OpenTelemetry
           rescue StandardError => e
             OpenTelemetry.handle_error(exception: e, message: 'Fail to shutdown PeriodicMetricReader.')
             Export::FAILURE
+          ensure
+            super
           end
 
           # Export all metrics to the configured `Exporter` that have not yet
