@@ -45,6 +45,18 @@ describe OpenTelemetry::SDK::Metrics::State::MetricStore do
     end
   end
 
+  describe '#add_metric_stream with a :default cardinality limit' do
+    it 'uses :default for kinds not listed' do
+      store = OpenTelemetry::SDK::Metrics::State::MetricStore.new(cardinality_limit: { counter: 5, default: 9 })
+      counter = OpenTelemetry::SDK::Metrics::State::MetricStream.new('name', 'description', 'unit', :counter, meter_provider, instrumentation_scope, aggregation, nil, nil)
+      histogram = OpenTelemetry::SDK::Metrics::State::MetricStream.new('name', 'description', 'unit', :histogram, meter_provider, instrumentation_scope, aggregation, nil, nil)
+      [counter, histogram].each { |s| store.add_metric_stream(s) }
+
+      _(counter.send(:resolve_cardinality_limit, nil)).must_equal(5)
+      _(histogram.send(:resolve_cardinality_limit, nil)).must_equal(9)
+    end
+  end
+
   describe '#collect' do
     it 'returns empty array when no metric streams are added' do
       snapshot = metric_store.collect

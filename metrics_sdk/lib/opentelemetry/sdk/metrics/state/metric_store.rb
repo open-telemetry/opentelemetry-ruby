@@ -15,8 +15,8 @@ module OpenTelemetry
         class MetricStore
           # @param [optional Integer, Hash{Symbol => Integer}] cardinality_limit the
           #   default cardinality limit for registered streams. An Integer applies to
-          #   every instrument kind; a Hash is keyed by instrument kind, and kinds
-          #   it omits use the SDK default.
+          #   every instrument kind; a Hash is keyed by instrument kind, with an
+          #   optional +:default+ key for kinds it omits (otherwise the SDK default).
           def initialize(cardinality_limit: nil)
             @mutex = Mutex.new
             @epoch_start_time = OpenTelemetry::Common::Utilities.time_in_nanoseconds
@@ -48,7 +48,9 @@ module OpenTelemetry
           private
 
           def cardinality_limit_for(instrument_kind)
-            @cardinality_limit.is_a?(Hash) ? @cardinality_limit[instrument_kind] : @cardinality_limit
+            return @cardinality_limit unless @cardinality_limit.is_a?(Hash)
+
+            @cardinality_limit.fetch(instrument_kind) { @cardinality_limit[:default] }
           end
         end
       end

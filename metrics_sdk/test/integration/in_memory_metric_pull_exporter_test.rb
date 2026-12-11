@@ -115,6 +115,35 @@ describe OpenTelemetry::SDK do
         _(overflow_point.value).must_equal(42)
       end
 
+      describe ':default key cardinality limit' do
+        let(:exporter) do
+          OpenTelemetry::SDK::Metrics::Export::InMemoryMetricPullExporter.new(
+            aggregation_cardinality_limit: { counter: 2, default: 3 }
+          )
+        end
+
+        before { OpenTelemetry.meter_provider.add_metric_reader(exporter) }
+
+        def points_for(name)
+          exporter.pull
+          exporter.metric_snapshots.find { |m| m.name == name }.data_points
+        end
+
+        it 'applies the limit configured for the instrument kind' do
+          counter = OpenTelemetry.meter_provider.meter('test').create_counter('counter')
+          %w[a b c].each { |k| counter.add(1, attributes: { 'key' => k }) }
+
+          _(points_for('counter').size).must_equal(2)
+        end
+
+        it 'applies the provided default for kinds not in the hash' do
+          histogram = OpenTelemetry.meter_provider.meter('test').create_histogram('histogram')
+          %w[a b c].each { |k| histogram.record(1, attributes: { 'key' => k }) }
+
+          _(points_for('histogram').size).must_equal(3)
+        end
+      end
+
       describe 'per-instrument-kind cardinality limit' do
         let(:exporter) do
           OpenTelemetry::SDK::Metrics::Export::InMemoryMetricPullExporter.new(

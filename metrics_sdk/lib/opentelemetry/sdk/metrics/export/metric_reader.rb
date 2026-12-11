@@ -40,7 +40,7 @@ module OpenTelemetry
           #   The default cardinality limit for streams collected by this reader.
           #   An Integer applies to every instrument kind. A Hash maps instrument
           #   kinds (e.g. +:counter+, +:histogram+) to limits; kinds it omits use
-          #   the SDK default of 2000. A view's limit takes precedence.
+          #   the +:default+ key if given, otherwise the SDK default of 2000. A view's limit takes precedence.
           # @param [optional Hash{Symbol => Class}] default_aggregation aggregation classes
           #   keyed by instrument kind, applied on top of {DEFAULT_AGGREGATION}.
           # @param [optional Array<MetricProducer>] metric_producers Additional
