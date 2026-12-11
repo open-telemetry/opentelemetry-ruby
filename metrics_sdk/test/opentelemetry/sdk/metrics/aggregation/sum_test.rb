@@ -294,22 +294,69 @@ describe OpenTelemetry::SDK::Metrics::Aggregation::Sum do
         _(ndps.to_h { |ndp| [ndp.attributes, ndp.value] }).must_equal({ { 'a' => 1 } => 15, { 'b' => 1 } => 20 })
       end
 
-      it 'reports the latest observation of the attribute sets over the cardinality limit in the overflow data point' do
-        3.times do
-          sum_aggregation.observe(10, { 'a' => 1 }, data_points, 2)
-          sum_aggregation.observe(20, { 'b' => 1 }, data_points, 2)
-          sum_aggregation.observe(30, { 'c' => 1 }, data_points, 2)
-        end
+      it 'sums the latest observations of the attribute sets over the cardinality limit in the overflow data point' do
+        2.times do
+          sum_aggregation.observe(1, { 'host' => 'a' }, data_points, 2)
+          sum_aggregation.observe(20, { 'host' => 'b' }, data_points, 2)
+          sum_aggregation.observe(10, { 'host' => 'c' }, data_points, 2)
+          sum_aggregation.observe(10, { 'host' => 'c' }, data_points, 2)
 
-        ndps = sum_aggregation.collect(start_time, end_time, data_points)
-        _(ndps.to_h { |ndp| [ndp.attributes, ndp.value] }).must_equal({ { 'a' => 1 } => 10, { 'otel.metric.overflow' => true } => 30 })
+          ndps = sum_aggregation.collect(start_time, end_time, data_points)
+          _(ndps.to_h { |ndp| [ndp.attributes, ndp.value] }).must_equal({ { 'host' => 'a' } => 1, { 'otel.metric.overflow' => true } => 30 })
+        end
+      end
+
+      it 'does not restart the overflow data point when its attribute sets are steady' do
+        sum_aggregation.observe(20, { 'host' => 'b' }, data_points, 1)
+        sum_aggregation.observe(10, { 'host' => 'c' }, data_points, 1)
+        sum_aggregation.collect(0, 1000, data_points)
+
+        sum_aggregation.observe(20, { 'host' => 'b' }, data_points, 1)
+        sum_aggregation.observe(10, { 'host' => 'c' }, data_points, 1)
+
+        _(sum_aggregation.collect(1000, 2000, data_points).first.start_time_unix_nano).must_equal(0)
+      end
+
+      it 'keeps the latest value of an overflowed attribute set that is no longer observed' do
+        sum_aggregation.observe(20, { 'host' => 'b' }, data_points, 1)
+        sum_aggregation.observe(10, { 'host' => 'c' }, data_points, 1)
+        sum_aggregation.collect(0, 1000, data_points)
+
+        sum_aggregation.observe(21, { 'host' => 'b' }, data_points, 1)
+        ndp = sum_aggregation.collect(1000, 2000, data_points).first
+
+        _(ndp.value).must_equal(31)
+        _(ndp.start_time_unix_nano).must_equal(0)
+      end
+
+      it 'restarts the overflow data point when one of its attribute sets is reset' do
+        sum_aggregation.observe(20, { 'host' => 'b' }, data_points, 1)
+        sum_aggregation.observe(10, { 'host' => 'c' }, data_points, 1)
+        sum_aggregation.collect(0, 1000, data_points)
+
+        sum_aggregation.observe(5, { 'host' => 'b' }, data_points, 1)
+        sum_aggregation.observe(15, { 'host' => 'c' }, data_points, 1)
+        ndp = sum_aggregation.collect(1000, 2000, data_points).first
+
+        _(ndp.value).must_equal(20)
+        _(ndp.start_time_unix_nano).must_equal(1000)
+      end
+
+      it 'exports the observed value exactly' do
+        sum_aggregation.observe(0.2, {}, data_points, cardinality_limit)
+        sum_aggregation.collect(start_time, end_time, data_points)
+        sum_aggregation.observe(0.9, {}, data_points, cardinality_limit)
+
+        _(sum_aggregation.collect(start_time, end_time, data_points).first.value).must_equal(0.9)
       end
 
       it 'tracks no more attribute sets than the cardinality limit' do
         1000.times { |i| sum_aggregation.observe(i, { 'key' => i }, data_points, 3) }
+        sum_aggregation.collect(start_time, end_time, data_points)
 
         _(data_points.keys).must_equal([{ 'key' => 0 }, { 'key' => 1 }, { 'otel.metric.overflow' => true }])
-        _(sum_aggregation.instance_variable_get(:@observed_values)[data_points].keys).must_equal(data_points.keys)
+        _(sum_aggregation.instance_variable_get(:@reported_values)[data_points].keys).must_equal(data_points.keys)
+        _(sum_aggregation.instance_variable_get(:@observations)[data_points]).must_be_empty
       end
 
       it 'ignores negative observations of a monotonic sum' do
@@ -357,7 +404,39 @@ describe OpenTelemetry::SDK::Metrics::Aggregation::Sum do
           sum_aggregation.collect(start_time, end_time, data_points)
         end
 
-        _(sum_aggregation.instance_variable_get(:@observed_values)[data_points].size).must_equal(3)
+        _(sum_aggregation.instance_variable_get(:@reported_values)[data_points].size).must_equal(3)
+      end
+
+      it 'reports no change in the overflow data point when its attribute sets are steady' do
+        values = Array.new(2) do
+          sum_aggregation.observe(1, { 'host' => 'a' }, data_points, 2)
+          sum_aggregation.observe(20, { 'host' => 'b' }, data_points, 2)
+          sum_aggregation.observe(10, { 'host' => 'c' }, data_points, 2)
+          sum_aggregation.collect(start_time, end_time, data_points).to_h { |ndp| [ndp.attributes, ndp.value] }[{ 'otel.metric.overflow' => true }]
+        end
+
+        _(values).must_equal([30, 0])
+      end
+
+      it 'reports only the change of the overflowed attribute sets that are still observed' do
+        sum_aggregation.observe(20, { 'host' => 'b' }, data_points, 1)
+        sum_aggregation.observe(10, { 'host' => 'c' }, data_points, 1)
+        sum_aggregation.collect(start_time, end_time, data_points)
+
+        sum_aggregation.observe(21, { 'host' => 'b' }, data_points, 1)
+
+        _(sum_aggregation.collect(start_time, end_time, data_points).first.value).must_equal(1)
+      end
+
+      it 'reports the whole new value of an overflowed attribute set that is reset' do
+        sum_aggregation.observe(20, { 'host' => 'b' }, data_points, 1)
+        sum_aggregation.observe(10, { 'host' => 'c' }, data_points, 1)
+        sum_aggregation.collect(start_time, end_time, data_points)
+
+        sum_aggregation.observe(5, { 'host' => 'b' }, data_points, 1)
+        sum_aggregation.observe(12, { 'host' => 'c' }, data_points, 1)
+
+        _(sum_aggregation.collect(start_time, end_time, data_points).first.value).must_equal(7)
       end
 
       it 'keeps reporting a tracked attribute set after an overflowed one is observed first' do
