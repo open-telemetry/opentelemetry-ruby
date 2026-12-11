@@ -95,7 +95,7 @@ module OpenTelemetry
                                'Add `gem "opentelemetry-exporter-otlp-logs"` to your Gemfile.'
         end
 
-        headers = Trace.headers_to_hash(cfg)
+        headers = OTLP.headers_to_hash(cfg)
         opts = {
           endpoint: cfg.endpoint,
           certificate_file: cfg.tls&.ca_file,
