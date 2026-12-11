@@ -35,14 +35,18 @@ module OpenTelemetry
         tp
       end
 
-      # Builds a span processor (simple or batch) from config hash.
+      # Builds a span processor (simple, batch, or a registered provider's) from config.
       def build_span_processor(proc_cfg)
-        raise ArgumentError, 'must not specify multiple span processor type' if proc_cfg.batch && proc_cfg.simple
+        plugins = proc_cfg.additional_properties || {}
+        configured = [proc_cfg.batch, proc_cfg.simple].count(&:itself) + plugins.size
+        raise ArgumentError, 'must not specify multiple span processor type' if configured > 1
 
         if proc_cfg.batch
           build_batch_span_processor(proc_cfg.batch)
         elsif proc_cfg.simple
           build_simple_span_processor(proc_cfg.simple)
+        elsif plugins.any?
+          ComponentRegistry.create(SpanProcessorProvider, *plugins.first)
         else
           raise ArgumentError, 'unsupported span processor type, must be one of simple or batch'
         end
@@ -69,27 +73,24 @@ module OpenTelemetry
         OpenTelemetry::SDK::Trace::Export::SimpleSpanProcessor.new(exporter)
       end
 
-      # Builds a span exporter from config; supports console and otlp_http.
+      # Builds a span exporter from config; supports console, otlp_http, and
+      # registered providers.
       def build_span_exporter(exp_cfg)
         raise ArgumentError, 'no exporter config' unless exp_cfg
 
-        configured = 0
-        exporter   = nil
+        plugins = exp_cfg.additional_properties || {}
+        configured = [exp_cfg.console, exp_cfg.otlp_http].count(&:itself) + plugins.size
+        raise ArgumentError, 'must not specify multiple exporters' if configured > 1
 
         if exp_cfg.console
-          configured += 1
-          exporter = OpenTelemetry::SDK::Trace::Export::ConsoleSpanExporter.new
+          OpenTelemetry::SDK::Trace::Export::ConsoleSpanExporter.new
+        elsif exp_cfg.otlp_http
+          build_otlp_http_span_exporter(exp_cfg.otlp_http)
+        elsif plugins.any?
+          ComponentRegistry.create(SpanExporterProvider, *plugins.first)
+        else
+          raise ArgumentError, 'no valid span exporter'
         end
-
-        if exp_cfg.otlp_http
-          configured += 1
-          exporter = build_otlp_http_span_exporter(exp_cfg.otlp_http)
-        end
-
-        raise ArgumentError, 'must not specify multiple exporters' if configured > 1
-        raise ArgumentError, 'no valid span exporter'              if exporter.nil?
-
-        exporter
       end
 
       # Builds an OTLP HTTP span exporter from declarative values and schema
@@ -123,6 +124,8 @@ module OpenTelemetry
         elsif sampler_cfg.trace_id_ratio_based
           ratio = sampler_cfg.trace_id_ratio_based.ratio || 1.0
           s.trace_id_ratio_based(ratio.to_f)
+        elsif sampler_cfg.additional_properties&.any?
+          ComponentRegistry.create(SamplerProvider, *sampler_cfg.additional_properties.first)
         else
           s.parent_based(root: s::ALWAYS_ON)
         end
