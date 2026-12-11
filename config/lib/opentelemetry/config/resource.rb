@@ -81,10 +81,10 @@ module OpenTelemetry
 
         included_patterns = Array(detection_cfg.attributes&.included)
         excluded_patterns = Array(detection_cfg.attributes&.excluded)
-        detector_names    = detector_names_from(detection_cfg.detectors)
+        detectors         = detectors_from(detection_cfg.detectors)
 
-        raw = detector_names.each_with_object({}) do |name, attrs|
-          attrs.merge!(run_detector(name).attribute_enumerator.to_h)
+        raw = detectors.each_with_object({}) do |(name, properties), attrs|
+          attrs.merge!(detect_with(name, properties).attribute_enumerator.to_h)
         end
 
         # File.fnmatch: * matches any chars except /, so "process.*" covers
@@ -96,19 +96,27 @@ module OpenTelemetry
         end
       end
 
-      # Flattens an array of ExperimentalResourceDetector structs into the list
-      # of detector names whose presence flag is set (e.g. container, host).
-      def detector_names_from(detectors)
+      # Flattens an array of ExperimentalResourceDetector structs into
+      # [name, properties] pairs for the detectors whose presence flag is set
+      # (e.g. container, host) and for any other named detectors.
+      def detectors_from(detectors)
         Array(detectors).flat_map do |detector|
           next [] unless detector
 
           names = detector.members.filter_map do |m|
             next if m == :additional_properties
 
-            m.to_s if detector[m]
+            [m.to_s, nil] if detector[m]
           end
-          names + Array(detector.additional_properties&.keys).map(&:to_s)
+          names + (detector.additional_properties || {}).map { |name, properties| [name.to_s, properties] }
         end
+      end
+
+      # Runs the detector registered as +name+, or a built-in detector.
+      def detect_with(name, properties)
+        return run_detector(name) unless ComponentRegistry.lookup(ResourceDetectorProvider, name)
+
+        ComponentRegistry.create(ResourceDetectorProvider, name, properties).detect
       end
 
       # Returns a Resource for the given detector name.

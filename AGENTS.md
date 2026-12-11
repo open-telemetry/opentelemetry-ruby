@@ -56,6 +56,7 @@ their own `Gemfile`, `Rakefile`, `CHANGELOG.md`, `README.md`, and `test/`.
 - `common/` — `opentelemetry-common` shared utilities
 - `registry/` — `opentelemetry-registry`
 - `semantic_conventions/` — `opentelemetry-semantic_conventions` (generated)
+- `config/`, `config_api/` — declarative configuration and its API
 - `logs_api/`, `logs_sdk/` — logs API and SDK
 - `metrics_api/`, `metrics_sdk/` — metrics API and SDK
 - `test_helpers/` — `opentelemetry-test-helpers` shared test support

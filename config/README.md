@@ -68,6 +68,8 @@ If you have a config file path at hand, call `configure_from_file` instead:
 sdk = OpenTelemetry::Config.configure_from_file('/path/to/otel-config.yaml')
 ```
 
+If the file can't be read or parsed, or a component can't be created, `configure` and `configure_from_file` report the error through `OpenTelemetry.handle_error`, leave the global state untouched, and return a no-op handle. Configuration is applied as a whole: one invalid component means none are installed.
+
 ### Environment variables and SDK-specific settings
 
 File-based configuration uses the values in the YAML file and the schema defaults
@@ -135,6 +137,8 @@ sdk = OpenTelemetry::Config.install(
   )
 )
 ```
+
+Unlike `configure`, `parse` and `create` raise. `parse` raises when the file can't be read or parsed, and `create` raises when a component can't be created, after shutting down the providers it already created.
 
 ## YAML configuration reference
 
@@ -205,7 +209,7 @@ propagator:
   composite_list: "tracecontext,baggage"
 ```
 
-Supported propagator names: `tracecontext`, `baggage`, `b3`, `b3multi`, `jaeger`, `ottrace`, `xray`, `google_cloud_trace_context`.
+Supported propagator names: `tracecontext`, `baggage`, `b3`, `b3multi`, `jaeger`, `ottrace`, `xray`, `google_cloud_trace_context`. An unknown name, or a name whose gem isn't loaded, is an error.
 
 ### Metrics
 
@@ -253,7 +257,7 @@ The following settings are not supported. They are ignored with a warning, or th
 
 ### Logs
 
-Logs support is optional. Add `opentelemetry-logs-sdk` to your Gemfile, along with `opentelemetry-exporter-otlp-logs` if you use the `otlp_http` exporter, and require them before calling `configure`. If a required gem isn't loaded, the logger provider or processor that needs it is skipped with a warning.
+Logs support is optional. Add `opentelemetry-logs-sdk` to your Gemfile, along with `opentelemetry-exporter-otlp-logs` if you use the `otlp_http` exporter, and require them before calling `configure`. If `opentelemetry-logs-sdk` isn't loaded, the logger provider is skipped with a warning. Using the `otlp_http` exporter without `opentelemetry-exporter-otlp-logs` is an error.
 
 ```ruby
 require 'opentelemetry-sdk'
@@ -279,6 +283,35 @@ logger_provider:
 ```
 
 Supported processors: `batch`, `simple`. Supported exporters: `console`, `otlp_http`.
+
+### Custom components
+
+To use a component the gem doesn't build itself, register a component provider for it. Subclass the provider class for the component type, declare the name the configuration file uses, and return the component from `create`:
+
+```ruby
+class MyExporterProvider < OpenTelemetry::Config::SpanExporterProvider
+  component_name 'my_exporter'
+
+  def create(properties, _components)
+    MyExporter.new(endpoint: properties.string('endpoint'))
+  end
+end
+```
+
+```yaml
+tracer_provider:
+  processors:
+    - batch:
+        exporter:
+          my_exporter:
+            endpoint: http://localhost:9999
+```
+
+`properties` is an `OpenTelemetry::ConfigProperties` from the `opentelemetry-config-api` gem. Getters raise `OpenTelemetry::ConfigProperties::TypeMismatchError` for a value of the wrong type, and properties the provider doesn't read are logged as unsupported. `components` builds components nested in the provider's configuration, such as the exporter of a custom processor: `components.span_exporter(properties.properties('exporter'))`.
+
+Provider classes: `SpanExporterProvider`, `SpanProcessorProvider`, `SamplerProvider`, `TextMapPropagatorProvider`, `ResourceDetectorProvider`, `LogRecordExporterProvider`, `LogRecordProcessorProvider`. A resource detector provider returns an object that responds to `detect`.
+
+Load provider code before calling `configure`. A name that is built in or already registered for the same type raises `ArgumentError`. A name with no registered provider is an error, except for resource detectors, which are skipped with a warning.
 
 ## Examples
 
