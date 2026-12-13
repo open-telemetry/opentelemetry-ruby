@@ -115,8 +115,8 @@ describe OpenTelemetry::SDK::Logs::LogRecord do
         logger.on_emit(attributes: { 'a' => 'a', 'b' => 'b' })
 
         # Look at the captured output to see if the attributes have been truncated
-        assert_match(/attributes={"b".?=>.?"b"}/, captured_stdout.string)
-        refute_match(/"a"=>"a"/, captured_stdout.string)
+        assert_match(/attributes={\"b\".?=>.?\"b\"}/, captured_stdout.string)
+        refute_match(/\"a\"=>\"a\"/, captured_stdout.string)
 
         # Return STDOUT to its normal output
         $stdout = original_stdout
@@ -148,7 +148,7 @@ describe OpenTelemetry::SDK::Logs::LogRecord do
         end
       end
 
-      it 'logs a warning with the expected message if the attribute value is invalid' do
+      it 'logs a warning with the expected message if attribute value is invalid' do
         OpenTelemetry::TestHelpers.with_test_logger do |log_stream|
           Logs::LogRecord.new(body: 'private body', attributes: { 'a' => Class.new })
 
@@ -160,7 +160,7 @@ describe OpenTelemetry::SDK::Logs::LogRecord do
 
       it 'logs attribute validation errors at most once per log record' do
         OpenTelemetry::TestHelpers.with_test_logger do |log_stream|
-          Logs::LogRecord.new(attributes: { 'a' => Class.new, 'b' => Class.new, 'c' => Class.new })
+          log_record = Logs::LogRecord.new(attributes: { 'a' => Class.new, 'b' => Class.new, 'c' => Class.new })
 
           assert_equal(1, log_stream.string.scan(/Invalid log record attribute value type/).length)
           assert_empty(log_record.attributes)
