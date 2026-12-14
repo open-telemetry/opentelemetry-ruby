@@ -29,11 +29,13 @@ module OpenTelemetry
         # This value is intended to be taken from the [UA client hints API](https://wicg.github.io/ua-client-hints/#interface) (`navigator.userAgentData.brands`).
         #
         # @note Stability Level: development
+        # @deprecated Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).
         BROWSER_BRANDS = 'browser.brands'
 
         # Absolute URL of the current browser document according to [RFC3986](https://www.rfc-editor.org/rfc/rfc3986).
         #
         # @note Stability Level: development
+        # @deprecated Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).
         BROWSER_DOCUMENT_URL_FULL = 'browser.document.url.full'
 
         # Preferred language of the user using the browser
@@ -41,6 +43,7 @@ module OpenTelemetry
         # This value is intended to be taken from the Navigator API `navigator.language`.
         #
         # @note Stability Level: development
+        # @deprecated Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).
         BROWSER_LANGUAGE = 'browser.language'
 
         # A boolean that is true if the browser is running on a mobile device
@@ -48,6 +51,7 @@ module OpenTelemetry
         # This value is intended to be taken from the [UA client hints API](https://wicg.github.io/ua-client-hints/#interface) (`navigator.userAgentData.mobile`). If unavailable, this attribute SHOULD be left unset.
         #
         # @note Stability Level: development
+        # @deprecated Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).
         BROWSER_MOBILE = 'browser.mobile'
 
         # The platform on which the browser is running
@@ -56,36 +60,43 @@ module OpenTelemetry
         # The list of possible values is defined in the [W3C User-Agent Client Hints specification](https://wicg.github.io/ua-client-hints/#sec-ch-ua-platform). Note that some (but not all) of these values can overlap with values in the [`os.type` and `os.name` attributes](./os.md). However, for consistency, the values in the `browser.platform` attribute should capture the exact value that the user agent provides.
         #
         # @note Stability Level: development
+        # @deprecated Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).
         BROWSER_PLATFORM = 'browser.platform'
 
         # The delta between the current value and the last-reported value. See [delta](https://github.com/GoogleChrome/web-vitals?tab=readme-ov-file#report-only-the-delta-of-changes).
         #
         # @note Stability Level: development
+        # @deprecated Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).
         BROWSER_WEB_VITAL_DELTA = 'browser.web_vital.delta'
 
         # A unique ID representing this particular metric instance.
         #
         # @note Stability Level: development
+        # @deprecated Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).
         BROWSER_WEB_VITAL_ID = 'browser.web_vital.id'
 
         # Name of the web vital.
         #
         # @note Stability Level: development
+        # @deprecated Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).
         BROWSER_WEB_VITAL_NAME = 'browser.web_vital.name'
 
         # The type of navigation, as reported by the [Navigation Timing API](https://developer.mozilla.org/docs/Web/API/PerformanceNavigationTiming/type), with additional values reported by the web-vitals library.
         #
         # @note Stability Level: development
+        # @deprecated Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).
         BROWSER_WEB_VITAL_NAVIGATION_TYPE = 'browser.web_vital.navigation_type'
 
         # The rating of the web vital value against the "good", "needs improvement", and "poor" thresholds defined for the metric.
         #
         # @note Stability Level: development
+        # @deprecated Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).
         BROWSER_WEB_VITAL_RATING = 'browser.web_vital.rating'
 
         # Value of the web vital.
         #
         # @note Stability Level: development
+        # @deprecated Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).
         BROWSER_WEB_VITAL_VALUE = 'browser.web_vital.value'
 
         # @!endgroup

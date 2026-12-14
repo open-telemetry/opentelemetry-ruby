@@ -54,7 +54,7 @@ module OpenTelemetry
         # @note Stability Level: development
         ROCKETMQ_MESSAGE_TAG = 'rocketmq.message.tag'
 
-        # Type of message.
+        # The [message type](https://github.com/apache/rocketmq-apis/blob/da7c0b23cc43df7947ba9a308c51dd6e73e057fb/apache/rocketmq/v2/definition.proto#L135-L155) as classified by RocketMQ.
         #
         # @note Stability Level: development
         ROCKETMQ_MESSAGE_TYPE = 'rocketmq.message.type'

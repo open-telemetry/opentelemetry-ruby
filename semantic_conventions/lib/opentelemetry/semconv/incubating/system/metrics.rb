@@ -29,6 +29,16 @@ module OpenTelemetry
         # @note Stability Level: development
         SYSTEM_CPU_FREQUENCY = 'system.cpu.frequency'
 
+        # Total time in which at least some runnable tasks were delayed due to a lack of CPU.
+        #
+        # Read from the `total` field of the `some` line in `/proc/pressure/cpu`, which is reported in microseconds and SHOULD be converted to seconds.
+        # See Linux [Pressure Stall Information (PSI)](https://docs.kernel.org/accounting/psi.html) for details.
+        #
+        # The kernel also reports a `full` line for CPU, but it is undefined at the system level and always zero, so no `full` metric is defined for CPU.
+        #
+        # @note Stability Level: development
+        SYSTEM_CPU_LINUX_PRESSURE_SOME_TIME = 'system.cpu.linux.pressure.some_time'
+
         # Reports the number of logical (virtual) processor cores created by the operating system to manage multitasking.
         #
         # Calculated by multiplying the number of sockets by the number of cores per socket, and then by the number of threads per core
@@ -118,6 +128,34 @@ module OpenTelemetry
         # @note Stability Level: development
         SYSTEM_FILESYSTEM_UTILIZATION = 'system.filesystem.utilization'
 
+        # Total time in which all non-idle tasks were stalled simultaneously waiting for IO.
+        #
+        # Read from the `total` field of the `full` line in `/proc/pressure/io`, which is reported in microseconds and SHOULD be converted to seconds.
+        # See Linux [Pressure Stall Information (PSI)](https://docs.kernel.org/accounting/psi.html) for details.
+        #
+        # The `full` time is a subset of the time reported by `system.io.linux.pressure.some_time`.
+        #
+        # @note Stability Level: development
+        SYSTEM_IO_LINUX_PRESSURE_FULL_TIME = 'system.io.linux.pressure.full_time'
+
+        # Total time in which at least some non-idle tasks were stalled waiting for IO.
+        #
+        # Read from the `total` field of the `some` line in `/proc/pressure/io`, which is reported in microseconds and SHOULD be converted to seconds.
+        # See Linux [Pressure Stall Information (PSI)](https://docs.kernel.org/accounting/psi.html) for details.
+        #
+        # @note Stability Level: development
+        SYSTEM_IO_LINUX_PRESSURE_SOME_TIME = 'system.io.linux.pressure.some_time'
+
+        # Total time in which all non-idle tasks were stalled due to IRQ or softirq handling.
+        #
+        # Read from the `total` field of the `full` line in `/proc/pressure/irq`, which is reported in microseconds and SHOULD be converted to seconds.
+        # See Linux [Pressure Stall Information (PSI)](https://docs.kernel.org/accounting/psi.html) for details.
+        #
+        # IRQ pressure only reports a `full` line. `/proc/pressure/irq` is only available on kernels built with `CONFIG_IRQ_TIME_ACCOUNTING` (Linux 6.1 or later).
+        #
+        # @note Stability Level: development
+        SYSTEM_IRQ_LINUX_PRESSURE_FULL_TIME = 'system.irq.linux.pressure.full_time'
+
         # The number of packets transferred.
         #
         # @note Stability Level: development
@@ -140,11 +178,37 @@ module OpenTelemetry
         # This is equivalent to the `system.memory.usage` metric with `state=available`.
         # Linux starting from 3.14 exports "available" memory. It takes "free" memory as a baseline, and then factors in kernel-specific values.
         # This is supposed to be more accurate than just "free" memory.
-        # For reference, see the calculations [here](https://superuser.com/a/980821).
+        # For reference, see the calculations [here](https://superuser.com/a/980821?link-check=no&last-validated=2026-11-04).
         # See also `MemAvailable` in [/proc/meminfo](https://man7.org/linux/man-pages/man5/proc.5.html).
         #
         # @note Stability Level: development
         SYSTEM_MEMORY_LINUX_AVAILABLE = 'system.memory.linux.available'
+
+        # Memory used by kernel buffers.
+        #
+        # Equivalent of `buffers` from [`free` command](https://man7.org/linux/man-pages/man1/free.1.html) or
+        # `Buffers` from [`/proc/meminfo`](https://man7.org/linux/man-pages/man5/proc.5.html).
+        #
+        # @note Stability Level: development
+        SYSTEM_MEMORY_LINUX_BUFFERS = 'system.memory.linux.buffers'
+
+        # Memory used by the page cache.
+        #
+        # Corresponds to `Cached` from [`/proc/meminfo`](https://man7.org/linux/man-pages/man5/proc.5.html).
+        # Note that the `cache` column of the [`free` command](https://man7.org/linux/man-pages/man1/free.1.html)
+        # also includes reclaimable slab memory (`SReclaimable`), which is reported by `system.memory.linux.slab.usage`.
+        #
+        # @note Stability Level: development
+        SYSTEM_MEMORY_LINUX_CACHED = 'system.memory.linux.cached'
+
+        # Physical memory left completely unused by the system, excluding memory used by buffers and the page cache.
+        #
+        # Equivalent of `free` from [`free` command](https://man7.org/linux/man-pages/man1/free.1.html) or
+        # `MemFree` from [`/proc/meminfo`](https://man7.org/linux/man-pages/man5/proc.5.html).
+        # This value does not reflect the memory available for starting new applications, see `system.memory.linux.available` instead.
+        #
+        # @note Stability Level: development
+        SYSTEM_MEMORY_LINUX_FREE = 'system.memory.linux.free'
 
         # Total number of hugepages available.
         #
@@ -183,6 +247,24 @@ module OpenTelemetry
         #
         # @note Stability Level: development
         SYSTEM_MEMORY_LINUX_HUGEPAGES_UTILIZATION = 'system.memory.linux.hugepages.utilization'
+
+        # Total time in which all non-idle tasks were stalled simultaneously due to a lack of memory.
+        #
+        # Read from the `total` field of the `full` line in `/proc/pressure/memory`, which is reported in microseconds and SHOULD be converted to seconds.
+        # See Linux [Pressure Stall Information (PSI)](https://docs.kernel.org/accounting/psi.html) for details.
+        #
+        # The `full` time is a subset of the time reported by `system.memory.linux.pressure.some_time`.
+        #
+        # @note Stability Level: development
+        SYSTEM_MEMORY_LINUX_PRESSURE_FULL_TIME = 'system.memory.linux.pressure.full_time'
+
+        # Total time in which at least some non-idle tasks were stalled due to a lack of memory.
+        #
+        # Read from the `total` field of the `some` line in `/proc/pressure/memory`, which is reported in microseconds and SHOULD be converted to seconds.
+        # See Linux [Pressure Stall Information (PSI)](https://docs.kernel.org/accounting/psi.html) for details.
+        #
+        # @note Stability Level: development
+        SYSTEM_MEMORY_LINUX_PRESSURE_SOME_TIME = 'system.memory.linux.pressure.some_time'
 
         # Shared memory used (mostly by tmpfs).
         #
