@@ -90,6 +90,119 @@ describe OpenTelemetry::SDK::Metrics::View::RegisteredView do
     end
   end
 
+  describe '#registered_view added after instrument creation' do
+    before { reset_metrics_sdk }
+
+    it 'applies the view to an already created instrument' do
+      OpenTelemetry::SDK.configure
+
+      metric_exporter = OpenTelemetry::SDK::Metrics::Export::InMemoryMetricPullExporter.new
+      OpenTelemetry.meter_provider.add_metric_reader(metric_exporter)
+
+      meter = OpenTelemetry.meter_provider.meter('test')
+      counter = meter.create_counter('counter', unit: 'smidgen', description: 'a small amount of something')
+
+      OpenTelemetry.meter_provider.add_view('counter', aggregation: ::OpenTelemetry::SDK::Metrics::Aggregation::LastValue.new)
+
+      counter.add(1)
+      counter.add(2)
+      counter.add(3)
+
+      metric_exporter.pull
+      last_snapshot = metric_exporter.metric_snapshots
+
+      _(last_snapshot[0].name).must_equal('counter')
+      _(last_snapshot[0].data_points).wont_be_empty
+      _(last_snapshot[0].data_points[0].value).must_equal 3
+    end
+
+    it 'does not apply a view that does not match an already created instrument' do
+      OpenTelemetry::SDK.configure
+
+      metric_exporter = OpenTelemetry::SDK::Metrics::Export::InMemoryMetricPullExporter.new
+      OpenTelemetry.meter_provider.add_metric_reader(metric_exporter)
+
+      meter = OpenTelemetry.meter_provider.meter('test')
+      counter = meter.create_counter('counter', unit: 'smidgen', description: 'a small amount of something')
+
+      OpenTelemetry.meter_provider.add_view('retnuoc', aggregation: ::OpenTelemetry::SDK::Metrics::Aggregation::LastValue.new)
+
+      counter.add(1)
+      counter.add(2)
+      counter.add(3)
+
+      metric_exporter.pull
+      last_snapshot = metric_exporter.metric_snapshots
+
+      _(last_snapshot[0].data_points).wont_be_empty
+      _(last_snapshot[0].data_points[0].value).must_equal 6
+    end
+
+    it 'applies the view to an already created asynchronous instrument' do
+      OpenTelemetry::SDK.configure
+
+      metric_exporter = OpenTelemetry::SDK::Metrics::Export::InMemoryMetricPullExporter.new
+      OpenTelemetry.meter_provider.add_metric_reader(metric_exporter)
+
+      meter = OpenTelemetry.meter_provider.meter('test')
+      callback = proc { 42 }
+      meter.create_observable_counter('async_counter', unit: 'smidgen', description: 'an async counter', callback: callback)
+
+      OpenTelemetry.meter_provider.add_view('async_counter', aggregation: ::OpenTelemetry::SDK::Metrics::Aggregation::Drop.new)
+
+      metric_exporter.pull
+      last_snapshot = metric_exporter.metric_snapshots
+
+      _(last_snapshot[0].name).must_equal('async_counter')
+      _(last_snapshot[0].data_points[0].value).must_equal 0
+    end
+
+    it 'applies the view to instruments of every meter and metric reader' do
+      OpenTelemetry::SDK.configure
+
+      first_exporter = OpenTelemetry::SDK::Metrics::Export::InMemoryMetricPullExporter.new
+      second_exporter = OpenTelemetry::SDK::Metrics::Export::InMemoryMetricPullExporter.new
+      OpenTelemetry.meter_provider.add_metric_reader(first_exporter)
+      OpenTelemetry.meter_provider.add_metric_reader(second_exporter)
+
+      first_counter = OpenTelemetry.meter_provider.meter('first').create_counter('counter')
+      second_counter = OpenTelemetry.meter_provider.meter('second').create_counter('counter')
+
+      OpenTelemetry.meter_provider.add_view('counter', aggregation: ::OpenTelemetry::SDK::Metrics::Aggregation::LastValue.new)
+
+      first_counter.add(1)
+      first_counter.add(2)
+      second_counter.add(3)
+      second_counter.add(4)
+
+      [first_exporter, second_exporter].each do |exporter|
+        exporter.pull
+
+        _(exporter.metric_snapshots.map { |snapshot| snapshot.data_points[0].value }.sort).must_equal [2, 4]
+      end
+    end
+
+    it 'does not report measurements recorded before the view was added' do
+      OpenTelemetry::SDK.configure
+
+      metric_exporter = OpenTelemetry::SDK::Metrics::Export::InMemoryMetricPullExporter.new
+      OpenTelemetry.meter_provider.add_metric_reader(metric_exporter)
+
+      meter = OpenTelemetry.meter_provider.meter('test')
+      counter = meter.create_counter('counter')
+      counter.add(5)
+
+      OpenTelemetry.meter_provider.add_view('counter', aggregation: ::OpenTelemetry::SDK::Metrics::Aggregation::Sum.new)
+
+      counter.add(1)
+
+      metric_exporter.pull
+      last_snapshot = metric_exporter.metric_snapshots
+
+      _(last_snapshot[0].data_points[0].value).must_equal 1
+    end
+  end
+
   describe '#registered_view with asynchronous counters' do
     before { reset_metrics_sdk }
 
@@ -212,17 +325,17 @@ describe OpenTelemetry::SDK::Metrics::View::RegisteredView do
 
       meter = OpenTelemetry.meter_provider.meter('test')
 
-      # Create a view that adds specific attributes
+      # Create a view that keeps only some of the observed attributes
       view_with_attributes = OpenTelemetry::SDK::Metrics::View::RegisteredView.new(
         'async_counter',
         aggregation: ::OpenTelemetry::SDK::Metrics::Aggregation::Sum.new,
-        attribute_keys: { 'environment' => 'test', 'service' => 'metrics' }
+        attribute_keys: ['environment']
       )
       OpenTelemetry.meter_provider.instance_variable_get(:@registered_views) << view_with_attributes
 
       callback = proc { 35 }
       observable_counter = meter.create_observable_counter('async_counter', unit: 'smidgen', description: 'an async counter', callback: callback)
-      observable_counter.add_attributes({ 'original' => 'value' })
+      observable_counter.add_attributes({ 'environment' => 'test', 'original' => 'value' })
 
       metric_exporter.pull
       last_snapshot = metric_exporter.metric_snapshots
@@ -230,11 +343,105 @@ describe OpenTelemetry::SDK::Metrics::View::RegisteredView do
       _(last_snapshot[0].data_points).wont_be_empty
       _(last_snapshot[0].data_points[0].value).must_equal 35
 
-      # Check that view attributes are merged with original attributes
-      attributes = last_snapshot[0].data_points[0].attributes
-      _(attributes['environment']).must_equal 'test'
-      _(attributes['service']).must_equal 'metrics'
-      _(attributes['original']).must_equal 'value'
+      # Attributes not in the allow-list are dropped from the stream
+      _(last_snapshot[0].data_points[0].attributes).must_equal({ 'environment' => 'test' })
+    end
+  end
+
+  describe '#filter_attributes' do
+    let(:attributes) { { 'env' => 'prod', 'region' => 'us-east-1', 'host' => 'a' } }
+
+    def view(**options)
+      OpenTelemetry::SDK::Metrics::View::RegisteredView.new('counter', **options)
+    end
+
+    it 'keeps all attributes when attribute_keys is not configured' do
+      _(view.filter_attributes(attributes)).must_equal(attributes)
+    end
+
+    it 'returns an empty Hash for nil attributes' do
+      _(view.filter_attributes(nil)).must_equal({})
+      _(view(attribute_keys: ['env']).filter_attributes(nil)).must_equal({})
+    end
+
+    it 'keeps only the listed keys when given an Array' do
+      _(view(attribute_keys: %w[env host]).filter_attributes(attributes)).must_equal({ 'env' => 'prod', 'host' => 'a' })
+    end
+
+    it 'drops all attributes when given an empty Array' do
+      _(view(attribute_keys: []).filter_attributes(attributes)).must_equal({})
+    end
+
+    it 'accepts a single key' do
+      _(view(attribute_keys: 'env').filter_attributes(attributes)).must_equal({ 'env' => 'prod' })
+    end
+
+    it 'accepts symbol keys' do
+      _(view(attribute_keys: [:env]).filter_attributes(attributes)).must_equal({ 'env' => 'prod' })
+    end
+
+    it 'does not modify the measurement attributes' do
+      view(attribute_keys: { excluded: ['host'] }).filter_attributes(attributes)
+      _(attributes).must_equal({ 'env' => 'prod', 'region' => 'us-east-1', 'host' => 'a' })
+    end
+
+    describe 'with a Hash' do
+      let(:attributes) { { 'env' => 'prod', 'region' => 'us-east-1', 'host' => 'a', 'included' => 'i', 'excluded' => 'e' } }
+
+      all_keys = %w[env region host included excluded]
+
+      [
+        # Empty
+        [{}, all_keys],
+        # Only Symbol :included / :excluded keys
+        [{ included: ['env'] }, %w[env]],
+        [{ excluded: ['env'] }, %w[region host included excluded]],
+        [{ included: %w[env region], excluded: ['host'] }, %w[env region]],
+        [{ included: [] }, []],
+        [{ excluded: [] }, all_keys],
+        [{ included: nil }, all_keys],
+        [{ included: 'env' }, %w[env]],
+        # Only attribute keys: legacy allow-list, values ignored
+        [{ 'env' => nil, 'host' => nil }, %w[env host]],
+        [{ env: 'x' }, %w[env]],
+        # String 'included' / 'excluded' are attribute names, not the new form
+        [{ 'included' => [] }, %w[included]],
+        [{ 'included' => nil }, %w[included]],
+        [{ 'excluded' => nil }, %w[excluded]],
+        [{ 'included' => 'env' }, %w[included]],
+        [{ 'included' => ['env'] }, %w[included]],
+        [{ 'included' => nil, 'host' => nil }, %w[host included]]
+      ].each do |attribute_keys, kept|
+        it "keeps #{kept.inspect} for #{attribute_keys.inspect}" do
+          _(view(attribute_keys: attribute_keys).filter_attributes(attributes)).must_equal(attributes.slice(*kept))
+        end
+      end
+
+      it 'treats a key that is both included and excluded as excluded and warns' do
+        OpenTelemetry::TestHelpers.with_test_logger do |log_stream|
+          filtered = view(attribute_keys: { included: %w[env host], excluded: ['host'] }).filter_attributes(attributes)
+
+          _(filtered).must_equal({ 'env' => 'prod' })
+          _(log_stream.string).must_match(/attribute_keys \["host"\] are both included and excluded/)
+        end
+      end
+
+      [
+        { included: ['env'], 'host' => nil },
+        { excluded: ['env'], host: nil },
+        { included: ['env'], excluded: ['host'], 'region' => nil },
+        { included: ['env'], 'included' => ['host'] },
+        { 'included' => ['env'], excluded: ['host'] }
+      ].each do |attribute_keys|
+        it "warns and keeps all attributes for #{attribute_keys.inspect}" do
+          OpenTelemetry::TestHelpers.with_test_logger do |log_stream|
+            filtered = view(attribute_keys: attribute_keys).filter_attributes(attributes)
+
+            _(filtered).must_equal(attributes)
+            _(log_stream.string).must_match(%r{attribute_keys cannot mix :included/:excluded with other keys})
+          end
+        end
+      end
     end
   end
 

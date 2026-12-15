@@ -153,6 +153,8 @@ OpenTelemetry.meter_provider.shutdown
 
 Views let you customize how metrics are collected and exported — changing the aggregation, filtering attribute keys, or dropping instruments entirely.
 
+A view applies to matching instruments that already exist as well as to instruments created later, so it can be added at any point in the process lifetime. Measurements that a matching instrument recorded before the view was added keep the aggregation they were recorded with and are not reported under the new view, so registering views during startup remains the recommendation.
+
 #### Change aggregation for a specific instrument
 
 ```ruby
@@ -198,13 +200,29 @@ OpenTelemetry.meter_provider.add_view(
 
 #### Restrict which attribute keys are retained
 
+`attribute_keys` is an allow-list: only the listed keys are kept in the metric stream, and every other measurement attribute is dropped. Pass an array of keys to keep:
+
 ```ruby
 # Only keep the 'http.method' and 'http.status_code' attributes; all others are dropped.
 OpenTelemetry.meter_provider.add_view(
   'http.request.duration',
-  attribute_keys: { 'http.method' => nil, 'http.status_code' => nil }
+  attribute_keys: ['http.method', 'http.status_code']
 )
 ```
+
+Or pass an `included` / `excluded` Hash to keep everything except a few keys:
+
+```ruby
+# Keep every attribute except 'http.url', which may carry high-cardinality or sensitive values.
+OpenTelemetry.meter_provider.add_view(
+  'http.request.duration',
+  attribute_keys: { excluded: ['http.url'] }
+)
+```
+
+Both lists may be given together. If a key appears in both, `add_view` logs a warning and treats the key as excluded. The `:included` / `:excluded` keys must be Symbols and cannot be mixed with attribute keys in the same Hash; `add_view` logs a warning and ignores `attribute_keys` (keeping all attributes) if they are. Omitting `attribute_keys` keeps all attributes; passing an empty array (`attribute_keys: []`) drops all of them.
+
+Note that attributes dropped from a metric stream this way may still be exported on exemplars as filtered attributes. If that is not acceptable — for example when removing an attribute that carries sensitive data — disable exemplar sampling with the `AlwaysOff` exemplar filter (see [Disabling exemplars](#disabling-exemplars) below).
 
 #### Full view options reference
 
@@ -218,7 +236,9 @@ OpenTelemetry.meter_provider.add_view(
   unit:          'ms',         # matches instruments with this unit
   meter_name:    'my_meter',   # matches instruments from this meter
   meter_version: '1.0',        # matches instruments from this meter version
-  attribute_keys: { 'env' => nil, 'region' => nil }  # allowlist of attribute keys to retain
+  attribute_keys: ['env', 'region'],  # allow-list of attribute keys to retain; may also be
+                                      #   { included: [...], excluded: [...] }
+  aggregation_cardinality_limit: 1000 # max data points emitted per collection
 )
 ```
 
@@ -272,6 +292,59 @@ counter = meter.create_counter('requests.total', unit: '1')
 counter.add(1, attributes: { 'service' => 'web' })
 
 OpenTelemetry.meter_provider.shutdown
+```
+
+### Bridging pre-aggregated metrics with MetricProducer
+
+Subclass `MetricProducer` when a third-party source already provides aggregated
+metric data. Implement `produce` and return a `MetricProducer::Result` containing
+`MetricData` instances. The producer receives the SDK resource, an optional
+filter, and an optional timeout from the reader. The timeout is the time left
+in the current collection: a `PeriodicMetricReader` splits its export timeout
+(or the timeout passed to `force_flush`) across its producers and then the
+exporter, and skips producers once it runs out.
+
+```ruby
+class ThirdPartyProducer < OpenTelemetry::SDK::Metrics::Export::MetricProducer
+  def produce(resource: nil, metric_filter: nil, timeout: nil)
+    metrics = read_aggregated_metrics # any source that returns an Array of OpenTelemetry::SDK::Metrics::State::MetricData
+    metrics = metric_filter.filter(metrics) if metric_filter
+    Result.new(metrics: metrics, status: OpenTelemetry::SDK::Metrics::Export::SUCCESS, errors: [])
+  rescue StandardError => e
+    Result.new(metrics: [], status: OpenTelemetry::SDK::Metrics::Export::FAILURE, errors: [e])
+  end
+end
+
+producer = ThirdPartyProducer.new(aggregation_temporality: :delta)
+reader = OpenTelemetry::SDK::Metrics::Export::PeriodicMetricReader.new(
+  exporter: otlp_exporter,
+  metric_producers: [producer]
+)
+OpenTelemetry.meter_provider.add_metric_reader(reader)
+```
+
+The producer's aggregation temporality is optional, supports `:delta` and
+`:cumulative`, and defaults to `:cumulative`. A
+producer can include successfully produced metrics in a failure result so the
+reader can still export partial data. When a producer reports a non-success
+status, the reader keeps those metrics and reports the failure through
+`OpenTelemetry.handle_error`.
+
+To filter producer output, subclass `MetricFilter` and return values from
+`MetricFilter::MetricFilterResult`. Return `ACCEPT` or `DROP` from `test_metric`
+to handle an entire stream. Return `ACCEPT_PARTIAL` and implement
+`test_attributes` to decide which data points to retain. Both methods receive
+the stream's data model point kind as `kind` (`:sum`, `:gauge`, `:histogram`, or
+`:exponential_histogram`) rather than its instrument kind, so a counter
+aggregated by a `LastValue` view is passed as `:gauge`. Configure the filter on
+the reader, which hands it to every configured producer on each collection:
+
+```ruby
+reader = OpenTelemetry::SDK::Metrics::Export::PeriodicMetricReader.new(
+  exporter: otlp_exporter,
+  metric_producers: [producer],
+  metric_filter: MyMetricFilter.new
+)
 ```
 
 ### Exemplars

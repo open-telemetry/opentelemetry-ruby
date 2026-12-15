@@ -7,6 +7,14 @@
 require 'test_helper'
 
 describe OpenTelemetry::SDK do
+  it 'shuts down a registered in-memory pull exporter with a timeout' do
+    meter_provider = OpenTelemetry::SDK::Metrics::MeterProvider.new
+    metric_exporter = OpenTelemetry::SDK::Metrics::Export::InMemoryMetricPullExporter.new
+    meter_provider.add_metric_reader(metric_exporter)
+
+    _(meter_provider.shutdown(timeout: 1)).must_equal(OpenTelemetry::SDK::Metrics::Export::SUCCESS)
+  end
+
   describe '#configure' do
     before { reset_metrics_sdk }
 
@@ -39,13 +47,13 @@ describe OpenTelemetry::SDK do
       _(last_snapshot[0].data_points[0].attributes).must_equal({})
 
       _(last_snapshot[0].data_points[1].value).must_equal(4)
-      _(last_snapshot[0].data_points[1].attributes).must_equal('a' => 'b')
+      _(last_snapshot[0].data_points[1].attributes).must_equal({ 'a' => 'b' })
 
       _(last_snapshot[0].data_points[2].value).must_equal(3)
-      _(last_snapshot[0].data_points[2].attributes).must_equal('b' => 'c')
+      _(last_snapshot[0].data_points[2].attributes).must_equal({ 'b' => 'c' })
 
       _(last_snapshot[0].data_points[3].value).must_equal(4)
-      _(last_snapshot[0].data_points[3].attributes).must_equal('d' => 'e')
+      _(last_snapshot[0].data_points[3].attributes).must_equal({ 'd' => 'e' })
 
       _(last_snapshot[0].aggregation_temporality).must_equal(:cumulative)
     end

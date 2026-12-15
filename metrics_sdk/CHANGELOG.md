@@ -1,5 +1,17 @@
 # Release History: opentelemetry-metrics-sdk
 
+### v0.23.0 / 2026-12-08
+
+* BREAKING CHANGE: Add the attribute_keys filter for view (#2426)
+* ADDED: Add metrics producer and filter (#2418)
+* FIXED: Add the attribute_keys filter for view (#2426)
+* FIXED: Register_view late will apply to all meters (#2425)
+
+### v0.22.1 / 2026-12-01
+
+* FIXED: Declare required common dependency (#2489)
+* FIXED: Guard update number to avoid nan and infinite (#2424)
+
 ### v0.22.0 / 2026-10-20
 
 * ADDED: Support OTEL_EXPORTER_OTLP_METRICS_DEFAULT_HISTOGRAM_AGGREGATION env var (#2389)
