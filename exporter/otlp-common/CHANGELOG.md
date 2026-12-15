@@ -1,5 +1,9 @@
 # Release History: opentelemetry-exporter-otlp-common
 
+### v0.6.0 / 2026-12-15
+
+* ADDED: Export instrumentation scope attributes (#2523)
+
 ### v0.5.0 / 2026-12-08
 
 * ADDED: Add schema_url support to instrumentation scope for tracers (#2402)

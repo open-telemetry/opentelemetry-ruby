@@ -1,5 +1,9 @@
 # Release History: opentelemetry-config
 
+### v0.3.0 / 2026-12-15
+
+* ADDED: Add declarative configuration for meter_provider (#2464)
+
 ### v0.2.1 / 2026-12-08
 
 * FIXED: Percent-decode headers_list names and values (#2507)
