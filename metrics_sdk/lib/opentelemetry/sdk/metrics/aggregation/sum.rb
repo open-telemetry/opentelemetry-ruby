@@ -87,6 +87,7 @@ module OpenTelemetry
           # summed into the overflow data point, keeping their own latest values so that none of
           # them is double-counted or dropped.
           def observe(value, attributes, data_points, cardinality_limit, exemplar_offer: false)
+            return if value.to_f.nan? || value.infinite?
             return if @monotonic && value < 0
 
             reported_values = @reported_values[data_points]

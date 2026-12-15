@@ -365,6 +365,15 @@ describe OpenTelemetry::SDK::Metrics::Aggregation::Sum do
 
         _(sum_aggregation.collect(start_time, end_time, data_points).first.value).must_equal(10)
       end
+
+      it 'ignores NaN and infinite observations' do
+        values = [10, Float::NAN, Float::INFINITY, -Float::INFINITY, 12].map do |value|
+          sum_aggregation.observe(value, {}, data_points, cardinality_limit)
+          sum_aggregation.collect(start_time, end_time, data_points).first.value
+        end
+
+        _(values).must_equal([10, 10, 10, 10, 12])
+      end
     end
 
     describe 'with delta aggregation' do
@@ -377,6 +386,15 @@ describe OpenTelemetry::SDK::Metrics::Aggregation::Sum do
         end
 
         _(values).must_equal([1000, 500, 300, 0])
+      end
+
+      it 'ignores NaN and infinite observations' do
+        values = [10, Float::NAN, Float::INFINITY, 12, 13].map do |value|
+          sum_aggregation.observe(value, {}, data_points, cardinality_limit)
+          sum_aggregation.collect(start_time, end_time, data_points).first&.value
+        end
+
+        _(values).must_equal([10, nil, nil, 2, 1])
       end
 
       it 'reports the whole new value when a monotonic sum observes a lower value' do
