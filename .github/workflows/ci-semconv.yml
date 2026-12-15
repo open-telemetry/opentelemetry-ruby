@@ -17,6 +17,7 @@ permissions:
 
 jobs:
   regenerate-semconv:
+    if: ${{ github.repository == 'open-telemetry/opentelemetry-ruby' }}
     permissions:
       contents: write
       pull-requests: write
