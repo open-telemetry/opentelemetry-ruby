@@ -936,10 +936,10 @@ describe OpenTelemetry::Exporter::OTLP::Metrics::MetricsExporter do
 
     it 'marks the exporter as shutdown' do
       exporter.shutdown
-      _(exporter.instance_variable_get(:@shutdown)).must_equal(true)
+      _(exporter.export([])).must_equal(METRICS_FAILURE)
     end
 
-    it 'logs a warning and returns nil when already shutdown' do
+    it 'logs a warning and returns FAILURE when already shutdown' do
       log_stream = StringIO.new
       logger = OpenTelemetry.logger
       OpenTelemetry.logger = ::Logger.new(log_stream)
@@ -947,7 +947,7 @@ describe OpenTelemetry::Exporter::OTLP::Metrics::MetricsExporter do
       exporter.shutdown
       result = exporter.shutdown
 
-      _(result).must_be_nil
+      _(result).must_equal(METRICS_FAILURE)
       _(log_stream.string).must_match(/Exporter already shutdown, ignoring call/)
     ensure
       OpenTelemetry.logger = logger
