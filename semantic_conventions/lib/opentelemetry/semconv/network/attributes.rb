@@ -57,20 +57,42 @@ module OpenTelemetry
       # @note Stability Level: stable
       NETWORK_PROTOCOL_VERSION = 'network.protocol.version'
 
-      # [OSI transport layer](https://wikipedia.org/wiki/Transport_layer) or [inter-process communication method](https://wikipedia.org/wiki/Inter-process_communication).
+      # [OSI transport layer](https://wikipedia.org/wiki/Transport_layer), [IANA protocol number](https://www.iana.org/assignments/protocol-numbers) keyword for IP packets, or [inter-process communication method](https://wikipedia.org/wiki/Inter-process_communication).
       #
       # The value SHOULD be normalized to lowercase.
+      #
+      # For IP packets, well-known values are IANA protocol-number
+      # keywords, lowercased
+      # ([Assigned Internet Protocol Numbers](https://www.iana.org/assignments/protocol-numbers))
+      # from the IPv4 `Protocol` or IPv6 `Next Header` field. `ipv4` and
+      # `ipv6` mean IP-in-IP encapsulation, not `network.type`. `pipe`,
+      # `unix`, and `quic` are not IANA protocol numbers.
       #
       # Consider always setting the transport when setting a port number, since
       # a port number is ambiguous without knowing the transport. For example
       # different processes could be listening on TCP port 12345 and UDP port 12345.
       #
+      # If the instrumentation unwraps IP-in-IP, GRE, or ESP, it SHOULD set
+      # `network.transport` to the inner protocol. Otherwise it MAY emit
+      # `ipv4`, `ipv6`, `gre`, or `esp`.
+      #
       # @note Stability Level: stable
       NETWORK_TRANSPORT = 'network.transport'
 
-      # [OSI network layer](https://wikipedia.org/wiki/Network_layer) or non-OSI equivalent.
+      # [EtherType](https://wikipedia.org/wiki/EtherType) of the observed frame, or [OSI network layer](https://wikipedia.org/wiki/Network_layer) / non-OSI equivalent for non-Ethernet networks.
       #
       # The value SHOULD be normalized to lowercase.
+      #
+      # Well-known values are IEEE 802 EtherTypes. See
+      # [IANA IEEE 802 Numbers](https://www.iana.org/assignments/ieee-802-numbers#ieee-802-numbers-1).
+      # An EtherType may name an L2 encapsulation (`vlan`) or an L3 payload
+      # (`ipv4`).
+      #
+      # If the instrumentation unwraps L2 encapsulations (`vlan`, `qinq`,
+      # `macsec`, `pbb`), it SHOULD set `network.type` to the inner EtherType.
+      # Otherwise it MAY emit the encapsulation type.
+      #
+      # `ipv4` and `ipv6` here are EtherTypes, not IANA protocol numbers.
       #
       # @note Stability Level: stable
       NETWORK_TYPE = 'network.type'
