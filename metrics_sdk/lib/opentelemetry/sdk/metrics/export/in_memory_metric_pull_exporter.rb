@@ -40,7 +40,7 @@ module OpenTelemetry
           end
 
           # No-op: there is nothing to shut down for this exporter.
-          def shutdown
+          def shutdown(timeout: nil)
             SUCCESS
           end
         end

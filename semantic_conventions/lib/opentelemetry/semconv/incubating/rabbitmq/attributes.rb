@@ -24,6 +24,13 @@ module OpenTelemetry
       module RABBITMQ
         # @!group Attribute Names
 
+        # The RabbitMQ cluster name, obtained from the broker metadata exposed through the RabbitMQ client API.
+        #
+        # RabbitMQ derives the default [cluster name](https://www.rabbitmq.com/docs/configure#cluster-name) from the first node in the cluster.
+        #
+        # @note Stability Level: development
+        RABBITMQ_CLUSTER_NAME = 'rabbitmq.cluster.name'
+
         # RabbitMQ message routing key.
         #
         # @note Stability Level: development
@@ -33,6 +40,13 @@ module OpenTelemetry
         #
         # @note Stability Level: development
         RABBITMQ_MESSAGE_DELIVERY_TAG = 'rabbitmq.message.delivery_tag'
+
+        # The name of the RabbitMQ virtual host that the messaging operation is scoped to.
+        #
+        # RabbitMQ [virtual hosts](https://www.rabbitmq.com/docs/vhosts) provide logical grouping and separation of resources (exchanges, queues, bindings) within a single broker or cluster.
+        #
+        # @note Stability Level: development
+        RABBITMQ_VHOST_NAME = 'rabbitmq.vhost.name'
 
         # @!endgroup
       end

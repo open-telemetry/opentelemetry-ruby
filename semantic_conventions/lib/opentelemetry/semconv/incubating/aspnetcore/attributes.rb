@@ -24,6 +24,11 @@ module OpenTelemetry
       module ASPNETCORE
         # @!group Attribute Names
 
+        # A flag indicating whether the sign in is persistent.
+        #
+        # @note Stability Level: development
+        ASPNETCORE_AUTHENTICATION_IS_PERSISTENT = 'aspnetcore.authentication.is_persistent'
+
         # The result of the authentication operation.
         #
         # @note Stability Level: development
@@ -143,9 +148,10 @@ module OpenTelemetry
         # @deprecated Now available in the stable namespace at {OpenTelemetry::SemConv::ASPNETCORE::ASPNETCORE_ROUTING_MATCH_STATUS}.
         ASPNETCORE_ROUTING_MATCH_STATUS = 'aspnetcore.routing.match_status'
 
-        # A flag indicating whether the sign in is persistent.
+        # Deprecated, use `aspnetcore.authentication.is_persistent` instead.
         #
         # @note Stability Level: development
+        # @deprecated Replaced by `aspnetcore.authentication.is_persistent`.
         ASPNETCORE_SIGN_IN_IS_PERSISTENT = 'aspnetcore.sign_in.is_persistent'
 
         # A value that indicates whether the user is authenticated.
