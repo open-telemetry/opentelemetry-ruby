@@ -40,6 +40,11 @@ module OpenTelemetry
               @metric_snapshots.clear
             end
           end
+
+          # No-op: there is nothing to shut down for this exporter.
+          def shutdown(timeout: nil)
+            SUCCESS
+          end
         end
       end
     end

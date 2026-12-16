@@ -36,8 +36,11 @@ module OpenTelemetry
           #   instrument kind, resolved once at construction.
           attr_reader :default_aggregation
 
-          # @param [optional Integer] aggregation_cardinality_limit The cardinality
-          #   limit applied to the SDK's own metric store.
+          # @param [optional Integer, Hash{Symbol => Integer}] aggregation_cardinality_limit
+          #   The default cardinality limit for streams collected by this reader.
+          #   An Integer applies to every instrument kind. A Hash maps instrument
+          #   kinds (e.g. +:counter+, +:histogram+) to limits; kinds it omits use
+          #   the +:default+ key if given, otherwise the SDK default of 2000. A view's limit takes precedence.
           # @param [optional Hash{Symbol => Class}] default_aggregation aggregation classes
           #   keyed by instrument kind, applied on top of {DEFAULT_AGGREGATION}.
           # @param [optional Array<MetricProducer>] metric_producers Additional
@@ -89,8 +92,26 @@ module OpenTelemetry
             metrics.concat(produce_metrics(timeout, start_time))
           end
 
-          # Marks this reader as stopped so subsequent collections fail.
-          # Subclasses that override this method should call super.
+          # Collects the current metrics and reports whether the collection
+          # succeeded, failed, or timed out.
+          #
+          # Metrics gathered before a timeout are still returned: collecting has
+          # already advanced the metric store, so dropping them would lose data.
+          #
+          # @param [optional Numeric] timeout An optional timeout in seconds.
+          # @return [CollectionResult] the collected metrics with a status of
+          #   SUCCESS, FAILURE, or TIMEOUT. On FAILURE the metrics are empty.
+          def collect_with_result(timeout: nil)
+            start_time = OpenTelemetry::Common::Utilities.timeout_timestamp
+            metrics = timeout.nil? ? collect : collect(timeout: timeout)
+            status = OpenTelemetry::Common::Utilities.maybe_timeout(timeout, start_time)&.zero? ? Export::TIMEOUT : Export::SUCCESS
+            CollectionResult.new(metrics, status)
+          rescue StandardError => e
+            OpenTelemetry.handle_error(exception: e, message: 'Failed to collect metrics.')
+            CollectionResult.new([], Export::FAILURE)
+          end
+
+          # No-op: subclasses should override to release resources.
           def shutdown(timeout: nil)
             @stopped = true
             Export::SUCCESS

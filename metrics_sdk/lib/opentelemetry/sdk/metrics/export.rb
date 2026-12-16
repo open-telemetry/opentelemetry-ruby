@@ -23,6 +23,7 @@ module OpenTelemetry
   end
 end
 
+require 'opentelemetry/sdk/metrics/export/collection_result'
 require 'opentelemetry/sdk/metrics/export/metric_filter'
 require 'opentelemetry/sdk/metrics/export/metric_producer'
 require 'opentelemetry/sdk/metrics/export/metric_reader'
