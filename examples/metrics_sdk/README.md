@@ -1,8 +1,14 @@
-# OpenTelemetry Ruby Metrics SDK Example
+# OpenTelemetry Ruby Metrics SDK Examples
+
+These scripts show how to use `opentelemetry-metrics-sdk`. Run them from this directory: each one uses `bundler/inline` to install its gems, loading the metrics API, SDK and OTLP exporter from this repository and the other gems from rubygems.org.
+
+Most examples print to the console. `metrics_collect_otlp.rb` sends metrics to an OpenTelemetry Collector.
+
+The scripts only configure metrics, so `OpenTelemetry::SDK.configure` logs a warning that the trace exporter cannot be configured. You can ignore it, or set `OTEL_TRACES_EXPORTER=none` to silence it.
 
 ## metrics_collect.rb
 
-Run the script to see the metric data from console
+Records a histogram measurement and prints the collected metric data to the console with `ConsoleMetricPullExporter`.
 
 ```sh
 ruby metrics_collect.rb
@@ -45,7 +51,7 @@ ruby metrics_producer_filter.rb
 
 ## metrics_exemplars.rb
 
-Enables the trace-based exemplar filter and prints the exemplars (value, trace id and span id) attached to data points recorded inside a sampled span.
+Uses the trace-based exemplar filter (the default) and prints the exemplars (value, trace id and span id) attached to data points recorded inside a sampled span.
 
 ```sh
 ruby metrics_exemplars.rb
@@ -53,22 +59,11 @@ ruby metrics_exemplars.rb
 
 ## metrics_collect_otlp.rb
 
-**WARN: this example doesn't work on alpine aarch64 container due to grpc installation issues.**
+Records a histogram measurement and sends it to an OpenTelemetry Collector with the OTLP HTTP exporter (`opentelemetry-exporter-otlp-metrics`). The sample Collector configuration below prints the metrics it receives to its log.
 
-This example tests both the metrics sdk and the metrics otlp http exporter.
+### 1. Run the OpenTelemetry Collector
 
-You can view the metrics in your favored backend (e.g. jaeger).
-
-### 1. Set up the local opentelemetry-collector.
-
-Given you have a `config.yml` file in your current directory and Docker is installed on your machine, run the following commands to pull the collector image and run the collector.
-
-```sh
-docker pull otel/opentelemetry-collector
-docker run --rm -v $(pwd)/config.yaml:/etc/otel/config.yaml -p 4317:4317 -p 4318:4318 otel/opentelemetry-collector --config /etc/otel/config.yaml
-```
-
-Sample config.yaml
+Save this configuration as `config.yaml` in the current directory:
 
 ```yaml
 receivers:
@@ -93,22 +88,24 @@ service:
       exporters: [debug]
 ```
 
-More information on how to setup the OTel collector can be found in the in [quick start docs](https://opentelemetry.io/docs/collector/quick-start/).
-
-### 2. Assign the endpoint value to your destination address
+With Docker installed, start the Collector:
 
 ```sh
-# Using environment variable
-ENV['OTEL_EXPORTER_OTLP_METRICS_ENDPOINT'] = 'http://host.docker.internal:4318/v1/metrics'
-
-# Or using export command
-export OTEL_EXPORTER_OTLP_METRICS_ENDPOINT=http://host.docker.internal:4318/v1/metrics
+docker run --rm -v $(pwd)/config.yaml:/etc/otel/config.yaml -p 4317:4317 -p 4318:4318 otel/opentelemetry-collector --config /etc/otel/config.yaml
 ```
 
-### 3. Run the script to send metric data to OTLP collector
+For more on setting up the Collector, see the [quick start docs](https://opentelemetry.io/docs/collector/quick-start/). [`examples/otel-collector`](../otel-collector) has a Docker Compose setup that also runs Jaeger and Zipkin for traces.
+
+### 2. Run the script
 
 ```sh
 ruby metrics_collect_otlp.rb
 ```
 
-You should see metric data appear in the collector.
+The exporter sends to `http://localhost:4318/v1/metrics` by default. If the Collector runs elsewhere, set the endpoint first. For example, when the script runs inside a Docker container and the Collector runs on the host:
+
+```sh
+export OTEL_EXPORTER_OTLP_METRICS_ENDPOINT=http://host.docker.internal:4318/v1/metrics
+```
+
+The Collector log shows the received metric, including `Name: histogram` and `Sum: 123.000000`.
