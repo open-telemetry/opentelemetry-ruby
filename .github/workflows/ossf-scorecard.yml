@@ -12,6 +12,7 @@ permissions: {}
 
 jobs:
   analysis:
+    if: ${{ github.repository == 'open-telemetry/opentelemetry-ruby' }}
     permissions:
       contents: read # for actions/checkout
       id-token: write # for Scorecard to publish results
