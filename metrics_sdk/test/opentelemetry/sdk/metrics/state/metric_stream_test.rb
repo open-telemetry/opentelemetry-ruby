@@ -419,4 +419,39 @@ describe OpenTelemetry::SDK::Metrics::State::MetricStream do
       _(str.lines.size).must_be :>=, 2
     end
   end
+
+  describe 'avoid exemplar sampling overhead when always turn off' do
+    let(:build_stream) do
+      lambda do |filter|
+        OpenTelemetry::SDK::Metrics::State::MetricStream.new(
+          'test_counter', 'A test counter', 'count', :counter, meter_provider,
+          instrumentation_scope, aggregation, filter, nil
+        )
+      end
+    end
+
+    it 'skips context, timestamp and filter work when the filter is always_off' do
+      stream = build_stream.call(OpenTelemetry::SDK::Metrics::Exemplar::AlwaysOffExemplarFilter)
+
+      OpenTelemetry::Context.stub(:current, -> { raise 'context should not be read' }) do
+        OpenTelemetry::Common::Utilities.stub(:time_in_nanoseconds, -> { raise 'time should not be read' }) do
+          stream.update(1, {})
+        end
+      end
+
+      _(stream.data_points.size).must_equal(1)
+
+      data_point = stream.data_points[{}]
+      assert_nil(data_point.start_time_unix_nano)
+      assert_nil(data_point.time_unix_nano)
+      assert_nil(data_point.exemplars)
+      _(data_point.value).must_equal(1)
+    end
+
+    it 'still consults the filter when it is not always_off' do
+      stream = build_stream.call(OpenTelemetry::SDK::Metrics::Exemplar::AlwaysOnExemplarFilter)
+
+      _(stream.should_offer_exemplar?(1, {})).must_equal(true)
+    end
+  end
 end
