@@ -15,10 +15,10 @@ describe OpenTelemetry::SDK::Metrics::Export::MetricReader do
   let(:last_value) { OpenTelemetry::SDK::Metrics::Aggregation::LastValue }
   let(:explicit_bucket_histogram) { OpenTelemetry::SDK::Metrics::Aggregation::ExplicitBucketHistogram }
   let(:exponential_bucket_histogram) { OpenTelemetry::SDK::Metrics::Aggregation::ExponentialBucketHistogram }
-  let(:reader) { export::MetricReader.new }
 
-  before do
-    reset_metrics_sdk
+  before { reset_metrics_sdk }
+
+  def configure_global_reader
     OpenTelemetry::SDK.configure
     OpenTelemetry.meter_provider.add_metric_reader(reader)
   end
@@ -28,6 +28,8 @@ describe OpenTelemetry::SDK::Metrics::Export::MetricReader do
   end
 
   describe '#collect' do
+    before { configure_global_reader }
+
     it 'returns the collected metrics' do
       record_counter
 
@@ -54,6 +56,8 @@ describe OpenTelemetry::SDK::Metrics::Export::MetricReader do
   end
 
   describe '#shutdown' do
+    before { configure_global_reader }
+
     it 'returns SUCCESS' do
       _(reader.shutdown).must_equal export::SUCCESS
     end
@@ -65,8 +69,6 @@ describe OpenTelemetry::SDK::Metrics::Export::MetricReader do
       _(reader.collect).must_equal []
     end
   end
-
-  before { reset_metrics_sdk }
 
   describe '#collect' do
     it 'returns an Array of MetricData' do

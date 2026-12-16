@@ -111,8 +111,16 @@ module OpenTelemetry
             CollectionResult.new([], Export::FAILURE)
           end
 
-          # No-op: subclasses should override to release resources.
+          # Marks this reader as shut down so subsequent collections return no metrics.
+          # Subclasses that release resources should call super.
+          #
+          # @param [optional Numeric] timeout An optional timeout in seconds.
+          # @return [Integer] SUCCESS, or FAILURE if already shut down.
           def shutdown(timeout: nil)
+            if @stopped
+              OpenTelemetry.logger.warn('Exporter already shutdown, ignoring call')
+              return Export::FAILURE
+            end
             @stopped = true
             Export::SUCCESS
           end

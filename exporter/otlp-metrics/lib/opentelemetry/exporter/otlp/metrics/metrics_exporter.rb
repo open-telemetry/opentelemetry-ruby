@@ -74,7 +74,6 @@ module OpenTelemetry
             @timeout = timeout.to_f
             @compression = compression
             @mutex = Mutex.new
-            @shutdown = false
           end
 
           # Returns the histogram aggregation requested by
@@ -105,7 +104,7 @@ module OpenTelemetry
 
           # metrics Array[MetricData]
           def export(metrics, timeout: nil)
-            if @shutdown
+            if @stopped
               OpenTelemetry.logger.warn('Exporter already shutdown, ignoring export request')
               return FAILURE
             end
@@ -117,7 +116,7 @@ module OpenTelemetry
 
           # Sends the encoded request bytes to the configured OTLP endpoint.
           def send_bytes(bytes, timeout:)
-            return FAILURE if @shutdown || bytes.nil?
+            return FAILURE if @stopped || bytes.nil?
 
             body = @compression == 'gzip' ? Zlib.gzip(bytes) : bytes
 
@@ -249,18 +248,6 @@ module OpenTelemetry
 
           # No-op: there is nothing to flush for this exporter.
           def force_flush(timeout: nil)
-            SUCCESS
-          end
-
-          # Marks this exporter as shut down so subsequent exports fail.
-          def shutdown(timeout: nil)
-            if @shutdown
-              OpenTelemetry.logger.warn('Exporter already shutdown, ignoring call')
-              return
-            end
-
-            @shutdown = true
-            super # marks the underlying MetricReader as stopped so subsequent collections fail
             SUCCESS
           end
         end
