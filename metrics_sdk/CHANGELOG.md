@@ -1,5 +1,11 @@
 # Release History: opentelemetry-metrics-sdk
 
+### v0.24.0 / 2026-12-15
+
+* BREAKING CHANGE: Metric_reader return collection result (#2430)
+* ADDED: Metric_reader return collection result (#2430)
+* ADDED: Allow setting cardinality limits by instrument kind (#2537)
+
 ### v0.23.0 / 2026-12-08
 
 * BREAKING CHANGE: Add the attribute_keys filter for view (#2426)
