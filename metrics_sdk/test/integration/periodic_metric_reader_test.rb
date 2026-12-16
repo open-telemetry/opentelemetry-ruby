@@ -101,13 +101,13 @@ describe OpenTelemetry::SDK do
       _(snapshot[0].data_points[0].attributes).must_equal({})
 
       _(snapshot[0].data_points[1].value).must_equal(4)
-      _(snapshot[0].data_points[1].attributes).must_equal('a' => 'b')
+      _(snapshot[0].data_points[1].attributes).must_equal({ 'a' => 'b' })
 
       _(snapshot[0].data_points[2].value).must_equal(3)
-      _(snapshot[0].data_points[2].attributes).must_equal('b' => 'c')
+      _(snapshot[0].data_points[2].attributes).must_equal({ 'b' => 'c' })
 
       _(snapshot[0].data_points[3].value).must_equal(4)
-      _(snapshot[0].data_points[3].attributes).must_equal('d' => 'e')
+      _(snapshot[0].data_points[3].attributes).must_equal({ 'd' => 'e' })
 
       _(snapshot[1].data_points.size).must_equal(1)
       _(snapshot[1].data_points[0].value).must_equal(11)
@@ -176,7 +176,7 @@ describe OpenTelemetry::SDK do
         periodic_metric_reader.shutdown
         snapshot = JSON.parse(read.gets.chomp)
         _(snapshot.size).must_equal(1)
-        _(snapshot[0]).must_equal('name' => 'counter')
+        _(snapshot[0]).must_equal({ 'name' => 'counter' })
         _(periodic_metric_reader.instance_variable_get(:@thread).alive?).must_equal false
       end
     end
@@ -198,6 +198,64 @@ describe OpenTelemetry::SDK do
       end
 
       _(periodic_metric_reader.alive?).must_equal false
+    end
+
+    describe 'default_aggregation configuration' do
+      it 'respects the default_aggregation provided by the exporter' do
+        OpenTelemetry::SDK.configure
+
+        # An exporter that prefers exponential buckets, like the OTLP exporter does
+        # when OTEL_EXPORTER_OTLP_METRICS_DEFAULT_HISTOGRAM_AGGREGATION is set.
+        mock_exporter = OpenTelemetry::SDK::Metrics::Export::InMemoryMetricPullExporter.new(
+          default_aggregation: { histogram: OpenTelemetry::SDK::Metrics::Aggregation::ExponentialBucketHistogram }
+        )
+
+        OpenTelemetry.meter_provider.add_metric_reader(mock_exporter)
+        meter = OpenTelemetry.meter_provider.meter('test')
+        histogram = meter.create_histogram('histogram')
+
+        histogram.record(5, attributes: { 'foo' => 'bar' })
+
+        mock_exporter.pull
+        last_snapshot = mock_exporter.metric_snapshots
+
+        histogram_snapshot = last_snapshot.find { |s| s.name == 'histogram' }
+        _(histogram_snapshot).wont_be_nil
+        _(histogram_snapshot.data_points[0]).must_be_instance_of(OpenTelemetry::SDK::Metrics::Aggregation::ExponentialHistogramDataPoint)
+      end
+
+      it 'supports multiple readers with different aggregation preferences simultaneously' do
+        OpenTelemetry::SDK.configure
+
+        # Truck A: Wants Exponential Buckets
+        mock_exporter_a = OpenTelemetry::SDK::Metrics::Export::InMemoryMetricPullExporter.new(
+          default_aggregation: { histogram: OpenTelemetry::SDK::Metrics::Aggregation::ExponentialBucketHistogram }
+        )
+
+        # Truck B: Wants Explicit Buckets (Default)
+        mock_exporter_b = OpenTelemetry::SDK::Metrics::Export::InMemoryMetricPullExporter.new
+
+        OpenTelemetry.meter_provider.add_metric_reader(mock_exporter_a)
+        OpenTelemetry.meter_provider.add_metric_reader(mock_exporter_b)
+
+        meter = OpenTelemetry.meter_provider.meter('test')
+        histogram = meter.create_histogram('histogram')
+
+        histogram.record(5, attributes: { 'foo' => 'bar' })
+
+        mock_exporter_a.pull
+        mock_exporter_b.pull
+
+        # Reader A should get Exponential buckets
+        snapshot_a = mock_exporter_a.metric_snapshots.find { |s| s.name == 'histogram' }
+        _(snapshot_a).wont_be_nil
+        _(snapshot_a.data_points[0]).must_be_instance_of(OpenTelemetry::SDK::Metrics::Aggregation::ExponentialHistogramDataPoint)
+
+        # Reader B should get Explicit buckets
+        snapshot_b = mock_exporter_b.metric_snapshots.find { |s| s.name == 'histogram' }
+        _(snapshot_b).wont_be_nil
+        _(snapshot_b.data_points[0]).must_be_instance_of(OpenTelemetry::SDK::Metrics::Aggregation::HistogramDataPoint)
+      end
     end
 
     describe 'cardinality limit' do

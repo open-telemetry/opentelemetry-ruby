@@ -110,7 +110,7 @@ describe OpenTelemetry::SDK::Metrics::Aggregation::Sum do
     _(ndps[0].attributes).must_equal({}, data_points)
 
     _(ndps[1].value).must_equal(4)
-    _(ndps[1].attributes).must_equal('foo' => 'bar')
+    _(ndps[1].attributes).must_equal({ 'foo' => 'bar' })
   end
 
   it 'aggregates and collects negative values' do
@@ -119,6 +119,25 @@ describe OpenTelemetry::SDK::Metrics::Aggregation::Sum do
 
     ndps = sum_aggregation.collect(start_time, end_time, data_points)
     _(ndps[0].value).must_equal(-1)
+  end
+
+  it 'ignores NaN measurements so they do not poison the sum' do
+    sum_aggregation.update(1, {}, data_points, cardinality_limit)
+    sum_aggregation.update(Float::NAN, {}, data_points, cardinality_limit)
+    sum_aggregation.update(2, {}, data_points, cardinality_limit)
+
+    ndps = sum_aggregation.collect(start_time, end_time, data_points)
+    _(ndps[0].value).must_equal(3)
+  end
+
+  it 'ignores +/-Infinity measurements so they do not poison the sum' do
+    sum_aggregation.update(1, {}, data_points, cardinality_limit)
+    sum_aggregation.update(Float::INFINITY, {}, data_points, cardinality_limit)
+    sum_aggregation.update(-Float::INFINITY, {}, data_points, cardinality_limit)
+    sum_aggregation.update(2, {}, data_points, cardinality_limit)
+
+    ndps = sum_aggregation.collect(start_time, end_time, data_points)
+    _(ndps[0].value).must_equal(3)
   end
 
   it 'does not aggregate between collects' do
@@ -203,5 +222,21 @@ describe OpenTelemetry::SDK::Metrics::Aggregation::Sum do
         _(overflow_point.value).must_equal(22)
       end
     end
+  end
+
+  # https://github.com/open-telemetry/opentelemetry-ruby/issues/2300
+  it 'keeps exemplar reservoirs independent per stream when streams share one aggregation instance' do
+    attrs = { 'outcome' => 'success' }
+    stream_a_dps = {}
+    stream_b_dps = {}
+
+    sum_aggregation.update(1, attrs, stream_a_dps, cardinality_limit, exemplar_offer: true)
+    sum_aggregation.update(2, attrs, stream_b_dps, cardinality_limit, exemplar_offer: true)
+
+    a_ndp = sum_aggregation.collect(start_time, end_time, stream_a_dps).first
+    b_ndp = sum_aggregation.collect(start_time, end_time, stream_b_dps).first
+
+    _(a_ndp.exemplars.map(&:value)).must_equal([1])
+    _(b_ndp.exemplars.map(&:value)).must_equal([2])
   end
 end

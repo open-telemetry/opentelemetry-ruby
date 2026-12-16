@@ -13,7 +13,7 @@ module OpenTelemetry
         class InMemoryMetricPullExporter < MetricReader
           attr_reader :metric_snapshots
 
-          def initialize(aggregation_cardinality_limit: nil)
+          def initialize(aggregation_cardinality_limit: nil, default_aggregation: nil, metric_producers: [], metric_filter: nil, timeout: nil)
             super
             @metric_snapshots = []
             @mutex = Mutex.new
@@ -40,7 +40,7 @@ module OpenTelemetry
           end
 
           # No-op: there is nothing to shut down for this exporter.
-          def shutdown
+          def shutdown(timeout: nil)
             SUCCESS
           end
         end

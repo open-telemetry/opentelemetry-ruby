@@ -13,6 +13,11 @@ module OpenTelemetry
       # rubocop:disable-next Metrics/ClassLength
       class MeterProvider < OpenTelemetry::Metrics::MeterProvider
         EMPTY_ATTRIBUTES = {}.freeze
+        READER_OWNERS = ObjectSpace::WeakMap.new
+        READER_OWNERS_MUTEX = Mutex.new
+        READER_OWNERSHIP_ERROR = 'MetricReader cannot be registered with more than one MeterProvider'
+
+        private_constant :READER_OWNERS, :READER_OWNERS_MUTEX, :READER_OWNERSHIP_ERROR
 
         Key = Struct.new(:name, :version, :attributes)
         private_constant(:Key)
@@ -118,6 +123,8 @@ module OpenTelemetry
             if @stopped
               OpenTelemetry.logger.warn('calling MetricProvider#add_metric_reader after shutdown.')
             else
+              register_metric_reader(metric_reader)
+              metric_reader.register_resource(@resource) if metric_reader.respond_to?(:register_resource)
               @metric_readers.push(metric_reader)
               @meter_registry.each_value { |meter| meter.add_metric_reader(metric_reader) }
             end
@@ -126,11 +133,31 @@ module OpenTelemetry
           end
         end
 
+        def register_metric_reader(metric_reader)
+          READER_OWNERS_MUTEX.synchronize do
+            owner = READER_OWNERS[metric_reader]
+            raise ArgumentError, READER_OWNERSHIP_ERROR if owner && !owner.equal?(self)
+
+            READER_OWNERS[metric_reader] = self
+          end
+
+          metric_reader.register_meter_provider(self) if metric_reader.respond_to?(:register_meter_provider)
+        end
+        private :register_metric_reader
+
+        # @api private
+        #
+        # Returns the reader's preferred aggregation classes, or nil for a reader that
+        # does not provide any. Readers are duck typed, so the method may be absent.
+        def self.reader_config(metric_reader)
+          metric_reader.default_aggregation if metric_reader.respond_to?(:default_aggregation)
+        end
+
         # @api private
         def register_synchronous_instrument(instrument)
           @mutex.synchronize do
             @metric_readers.each do |mr|
-              instrument.register_with_new_metric_store(mr.metric_store)
+              instrument.register_with_new_metric_store(mr.metric_store, default_aggregation: MeterProvider.reader_config(mr))
             end
           end
         end
@@ -184,13 +211,29 @@ module OpenTelemetry
         #     description: A String that overrides the instrument description in the resulting metric stream
         #     exemplar_reservoir: An instance of an exemplar reservoir class, e.g. {Exemplar::SimpleFixedSizeExemplarReservoir},
         #       used by the view's aggregation instead of the instrument's default reservoir
+        #     attribute_keys: The measurement attribute keys to keep in the metric stream. Accepts either
+        #       an Array of keys to keep, e.g. ['http.method'], or a Hash of an allow-list and an
+        #       exclude-list, e.g. { included: ['http.method'], excluded: ['http.url'] }. Attributes whose
+        #       keys are not allowed are dropped from the stream. If omitted, all attributes are kept.
+        #       A key that is both included and excluded is treated as excluded and a warning is logged.
+        #     aggregation_cardinality_limit: An Integer limiting the number of data points the view emits
+        #       per collection, e.g. 1000
         #
         # @return [nil] returns nil
         #
         def add_view(name, **)
           # TODO: add schema_url as part of options
-          @registered_views << View::RegisteredView.new(name, **)
-          nil
+          @mutex.synchronize do
+            if @stopped
+              OpenTelemetry.logger.warn('calling MetricProvider#add_view after shutdown.')
+            else
+              view = View::RegisteredView.new(name, **)
+              @registered_views += [view]
+              @meter_registry.each_value { |meter| meter.add_view(view) }
+            end
+
+            nil
+          end
         end
       end
     end

@@ -17,12 +17,15 @@ It works with:
 - `opentelemetry-sdk` — Traces
 - `opentelemetry-exporter-otlp` — OTLP HTTP exporter
 - `opentelemetry-instrumentation-all` — Instrumentation for gems
+- `opentelemetry-metrics-sdk` — Metrics (optional, see [Metrics](#metrics))
+- `opentelemetry-exporter-otlp-metrics` — OTLP HTTP metric exporter (optional)
+- `opentelemetry-logs-sdk` — Logs (optional, see [Logs](#logs))
+- `opentelemetry-exporter-otlp-logs` — OTLP HTTP log exporter (optional)
 
 This code is still under development and is not a complete implementation of the declarative configuration specification. Until the code becomes stable, declarative configuration functionality will live outside stable OpenTelemetry libraries.
 
 Some features we still need to implement include:
 
-- Configuration file precedence over environment variables
 - Using declarative configuration without a call in your code
 - Declarative configuration instrumentation API and SDK
 
@@ -63,6 +66,54 @@ If you have a config file path at hand, call `configure_from_file` instead:
 
 ```ruby
 sdk = OpenTelemetry::Config.configure_from_file('/path/to/otel-config.yaml')
+```
+
+### Environment variables and SDK-specific settings
+
+File-based configuration uses the values in the YAML file and the schema defaults
+for omitted settings. It does not inherit the SDK's `OTEL_*` environment-variable
+defaults.
+
+To use an environment variable in the file, reference it in a value as
+`${NAME}`, `${env:NAME}`, or `${NAME:-default}`. The default applies when the
+variable is unset or empty. Use `$$` for a literal `$`. Values are typed after
+substitution, so quote a reference to keep it a string.
+
+```yaml
+resource:
+  attributes:
+    - name: service.name
+      value: ${OTEL_SERVICE_NAME:-unknown_service}
+tracer_provider:
+  processors:
+    - batch:
+        exporter:
+          otlp_http:
+            endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://localhost:4318}/v1/traces
+```
+
+Some Ruby-specific SDK settings have no equivalent in the configuration schema:
+
+- `OTEL_RUBY_BSP_START_THREAD_ON_BOOT` is ignored. A configured batch span
+  processor starts its worker thread during construction. Applications that need
+  to delay worker startup should use programmatic SDK configuration instead.
+- `OTEL_RUBY_EXPORTER_OTLP_SSL_VERIFY_NONE` and
+  `OTEL_RUBY_EXPORTER_OTLP_SSL_VERIFY_PEER` are ignored. The OTLP HTTP exporter
+  verifies the server certificate. For a private certificate authority, set
+  `tls.ca_file` rather than disabling verification. For mutual TLS, also set
+  `tls.cert_file` and `tls.key_file`.
+
+```yaml
+tracer_provider:
+  processors:
+    - batch:
+        exporter:
+          otlp_http:
+            endpoint: https://collector.example.com:4318/v1/traces
+            tls:
+              ca_file: /path/to/ca.pem
+              cert_file: /path/to/client.pem
+              key_file: /path/to/client-key.pem
 ```
 
 ### Parse, create, and install
@@ -156,6 +207,79 @@ propagator:
 
 Supported propagator names: `tracecontext`, `baggage`, `b3`, `b3multi`, `jaeger`, `ottrace`, `xray`, `google_cloud_trace_context`.
 
+### Metrics
+
+Metrics support is optional. Add `opentelemetry-metrics-sdk` to your Gemfile, along with `opentelemetry-exporter-otlp-metrics` if you use the `otlp_http` exporter, and require them before calling `configure`. If a required gem isn't loaded, the meter provider or reader that needs it is skipped with a warning.
+
+```ruby
+require 'opentelemetry-sdk'
+require 'opentelemetry-metrics-sdk'
+require 'opentelemetry-exporter-otlp-metrics'
+require 'opentelemetry-config'
+```
+
+The configured meter provider is installed as `OpenTelemetry.meter_provider`, and periodic readers restart in forked child processes.
+
+```yaml
+meter_provider:
+  exemplar_filter: trace_based
+  readers:
+    - periodic:
+        interval: 60000
+        exporter:
+          otlp_http:
+            endpoint: http://localhost:4318/v1/metrics
+  views:
+    - selector:
+        instrument_name: http.server.request.duration
+        instrument_type: histogram
+      stream:
+        aggregation:
+          explicit_bucket_histogram:
+            boundaries: [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5]
+```
+
+Supported readers: `periodic`. Supported exporters: `console`, `otlp_http`. Supported view aggregations: `default`, `drop`, `sum`, `last_value`, `explicit_bucket_histogram`, `base2_exponential_bucket_histogram`. A view with the `default` aggregation, or no aggregation, must set `selector.instrument_type`. View `stream.attribute_keys` matches keys exactly; wildcard patterns are not supported.
+
+Settings omitted from `meter_provider` use the metrics SDK and exporter defaults, which read `OTEL_*` environment variables.
+
+The following settings are not supported. They are ignored with a warning, or the reader or view that uses them is skipped:
+
+- `pull` readers and the `otlp_grpc` and `otlp_file/development` exporters
+- `producers`
+- per-instrument-kind `cardinality_limits`; only `default` applies
+- exporter `temporality_preference` and `encoding: json`
+- view `stream.name`, `stream.description`, and `selector.meter_schema_url`
+
+### Logs
+
+Logs support is optional. Add `opentelemetry-logs-sdk` to your Gemfile, along with `opentelemetry-exporter-otlp-logs` if you use the `otlp_http` exporter, and require them before calling `configure`. If a required gem isn't loaded, the logger provider or processor that needs it is skipped with a warning.
+
+```ruby
+require 'opentelemetry-sdk'
+require 'opentelemetry-logs-sdk'
+require 'opentelemetry-exporter-otlp-logs'
+require 'opentelemetry-config'
+```
+
+The configured logger provider is installed as `OpenTelemetry.logger_provider`.
+
+```yaml
+logger_provider:
+  limits:
+    attribute_count_limit: 128
+  processors:
+    - batch:
+        exporter:
+          otlp_http:
+            endpoint: http://localhost:4318/v1/logs
+    - simple:
+        exporter:
+          console:
+```
+
+Supported processors: `batch`, `simple`. Supported exporters: `console`, `otlp_http`.
+
 ## Examples
 
 A runnable example application is available in the [`example/`][example-dir] directory. It demonstrates traces configured from YAML with console output.
@@ -177,6 +301,7 @@ The `opentelemetry-config` gem is distributed under the Apache 2.0 license. See 
 
 [opentelemetry-home]: https://opentelemetry.io
 [bundler-home]: https://bundler.io
+[example-dir]: https://github.com/open-telemetry/opentelemetry-ruby/tree/main/config/example
 [sdk-operations]: https://github.com/open-telemetry/opentelemetry-specification/blob/main/specification/configuration/sdk.md#sdk-operations
 [repo-github]: https://github.com/open-telemetry/opentelemetry-ruby
 [license-github]: https://github.com/open-telemetry/opentelemetry-ruby/blob/main/LICENSE
