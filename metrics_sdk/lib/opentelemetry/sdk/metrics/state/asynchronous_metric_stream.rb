@@ -78,7 +78,7 @@ module OpenTelemetry
                     value = safe_guard_callback(cb, timeout: timeout)
                     next unless value.is_a?(Numeric) # ignore if value is not valid number
 
-                    exemplar_offer = should_offer_exemplar?(value, view_attributes)
+                    exemplar_offer = should_offer_exemplar?(value, view_attributes, view.exemplar_reservoir)
                     view.aggregation.update(value, view_attributes, data_points, resolved_cardinality_limit, exemplar_offer: exemplar_offer)
                   end
                 end
