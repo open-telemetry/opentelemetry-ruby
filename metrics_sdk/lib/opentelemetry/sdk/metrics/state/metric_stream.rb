@@ -169,6 +169,16 @@ module OpenTelemetry
             end
           end
 
+          # Returns whether every aggregation this stream records into is a Drop aggregation.
+          #
+          # @return [Boolean]
+          def drop?
+            views = @registered_views
+            return @default_aggregation.is_a?(OpenTelemetry::SDK::Metrics::Aggregation::Drop) if views.empty?
+
+            views.each_key.all? { |view| view.aggregation.is_a?(OpenTelemetry::SDK::Metrics::Aggregation::Drop) }
+          end
+
           # Returns whether this stream has no data points to export.
           def empty_data_point?
             if @registered_views.empty?
