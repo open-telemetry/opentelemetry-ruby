@@ -1,0 +1,15 @@
+# frozen_string_literal: true
+
+# Copyright The OpenTelemetry Authors
+#
+# SPDX-License-Identifier: Apache-2.0
+
+source 'https://rubygems.org'
+eval_gemfile File.expand_path('../Gemfile', __dir__)
+
+gemspec
+
+group :test, :development do
+  gem 'minitest', '~> 6.1.0'
+  gem 'yard', '~> 0.9.0'
+end
