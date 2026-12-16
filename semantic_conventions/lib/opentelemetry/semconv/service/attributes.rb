@@ -23,6 +23,13 @@ module OpenTelemetry
     module SERVICE
       # @!group Attribute Names
 
+      # The operational criticality of the service.
+      #
+      # Application developers are encouraged to set `service.criticality` to express the operational importance of their services. Telemetry consumers MAY use this attribute to optimize telemetry collection or improve user experience.
+      #
+      # @note Stability Level: stable
+      SERVICE_CRITICALITY = 'service.criticality'
+
       # The string ID of the service instance.
       #
       # MUST be unique for each instance of the same `service.namespace,service.name` pair (in other words

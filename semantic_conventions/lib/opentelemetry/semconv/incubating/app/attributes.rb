@@ -27,6 +27,7 @@ module OpenTelemetry
         # Unique identifier for a particular build or compilation of the application.
         #
         # @note Stability Level: development
+        # @deprecated Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).
         APP_BUILD_ID = 'app.build_id'
 
         # A unique identifier representing an instance of an end user facing app crash.
@@ -37,6 +38,7 @@ module OpenTelemetry
         # data from other sources as well as facilitate deduplication.
         #
         # @note Stability Level: development
+        # @deprecated Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).
         APP_CRASH_ID = 'app.crash.id'
 
         # A unique identifier representing the installation of an application on a specific device
@@ -60,6 +62,7 @@ module OpenTelemetry
         # More information about Android identifier best practices can be found in the [Android user data IDs guide](https://developer.android.com/training/articles/user-data-ids).
         #
         # @note Stability Level: development
+        # @deprecated Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).
         APP_INSTALLATION_ID = 'app.installation.id'
 
         # A number of frame renders that experienced jank.
@@ -67,26 +70,31 @@ module OpenTelemetry
         # Depending on platform limitations, the value provided MAY be approximation.
         #
         # @note Stability Level: development
+        # @deprecated Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).
         APP_JANK_FRAME_COUNT = 'app.jank.frame_count'
 
         # The time period, in seconds, for which this jank is being reported.
         #
         # @note Stability Level: development
+        # @deprecated Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).
         APP_JANK_PERIOD = 'app.jank.period'
 
         # The minimum rendering threshold for this jank, in seconds.
         #
         # @note Stability Level: development
+        # @deprecated Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).
         APP_JANK_THRESHOLD = 'app.jank.threshold'
 
         # The x (horizontal) coordinate of a screen coordinate, in screen pixels.
         #
         # @note Stability Level: development
+        # @deprecated Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).
         APP_SCREEN_COORDINATE_X = 'app.screen.coordinate.x'
 
         # The y (vertical) component of a screen coordinate, in screen pixels.
         #
         # @note Stability Level: development
+        # @deprecated Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).
         APP_SCREEN_COORDINATE_Y = 'app.screen.coordinate.y'
 
         # An identifier that uniquely differentiates this screen from other screens in the same application.
@@ -94,6 +102,7 @@ module OpenTelemetry
         # A screen represents only the part of the device display drawn by the app. It typically contains multiple widgets or UI components and is larger in scope than individual widgets. Multiple screens can coexist on the same display simultaneously (e.g., split view on tablets).
         #
         # @note Stability Level: development
+        # @deprecated Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).
         APP_SCREEN_ID = 'app.screen.id'
 
         # The name of an application screen.
@@ -101,6 +110,7 @@ module OpenTelemetry
         # A screen represents only the part of the device display drawn by the app. It typically contains multiple widgets or UI components and is larger in scope than individual widgets. Multiple screens can coexist on the same display simultaneously (e.g., split view on tablets).
         #
         # @note Stability Level: development
+        # @deprecated Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).
         APP_SCREEN_NAME = 'app.screen.name'
 
         # An identifier that uniquely differentiates this widget from other widgets in the same application.
@@ -108,6 +118,7 @@ module OpenTelemetry
         # A widget is an application component, typically an on-screen visual GUI element.
         #
         # @note Stability Level: development
+        # @deprecated Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).
         APP_WIDGET_ID = 'app.widget.id'
 
         # The name of an application widget.
@@ -115,6 +126,7 @@ module OpenTelemetry
         # A widget is an application component, typically an on-screen visual GUI element.
         #
         # @note Stability Level: development
+        # @deprecated Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).
         APP_WIDGET_NAME = 'app.widget.name'
 
         # @!endgroup

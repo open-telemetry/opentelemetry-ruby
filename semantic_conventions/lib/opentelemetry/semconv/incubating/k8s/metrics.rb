@@ -939,6 +939,20 @@ module OpenTelemetry
         # @note Stability Level: release_candidate
         K8S_POD_FILESYSTEM_CAPACITY = 'k8s.pod.filesystem.capacity'
 
+        # The inodes used by the Pod's ephemeral storage.
+        #
+        # This metric is derived from the
+        # [FsStats.InodesUsed](https://pkg.go.dev/k8s.io/kubelet@v0.34.0/pkg/apis/stats/v1alpha1#FsStats) field
+        # of the [PodStats.EphemeralStorage](https://pkg.go.dev/k8s.io/kubelet@v0.34.0/pkg/apis/stats/v1alpha1#PodStats)
+        # of the Kubelet's stats API.
+        #
+        # The total and free inodes of the backing filesystem are not reported per Pod
+        # because they are the same as the node's root filesystem; see `k8s.node.filesystem.inode.count`
+        # and `k8s.node.filesystem.inode.free`.
+        #
+        # @note Stability Level: development
+        K8S_POD_FILESYSTEM_INODE_USED = 'k8s.pod.filesystem.inode.used'
+
         # Pod filesystem usage.
         #
         # This metric is derived from the
