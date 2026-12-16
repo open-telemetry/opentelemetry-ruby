@@ -16,8 +16,10 @@ module OpenTelemetry
         propagators = extract_propagator_names(propagator_cfg)
         return if propagators.empty?
 
-        composite_propagators = propagators.filter_map { |name| resolve_propagator(name) }
-        return if composite_propagators.empty?
+        plugin_properties = Array(propagator_cfg.composite).compact.reduce({}) do |props, entry|
+          props.merge(entry.additional_properties || {})
+        end
+        composite_propagators = propagators.map { |name| resolve_propagator(name, plugin_properties[name]) }
 
         OpenTelemetry::Context::Propagation::CompositeTextMapPropagator.compose_propagators(composite_propagators)
       end
@@ -41,8 +43,9 @@ module OpenTelemetry
         propagators.uniq
       end
 
-      # Returns a propagator instance for the given name, or nil with a warning.
-      def resolve_propagator(name)
+      # Returns the built-in propagator for +name+, or the one a registered
+      # provider creates from +properties+.
+      def resolve_propagator(name, properties)
         case name
         when 'tracecontext'
           OpenTelemetry::Trace::Propagation::TraceContext.text_map_propagator
@@ -61,8 +64,7 @@ module OpenTelemetry
         when 'google_cloud_trace_context'
           const_get_propagator('OpenTelemetry::Propagator::GoogleCloudTraceContext')
         else
-          OpenTelemetry.logger.warn("Unknown propagator: #{name}")
-          nil
+          ComponentRegistry.create(TextMapPropagatorProvider, name, properties)
         end
       end
 
@@ -70,8 +72,7 @@ module OpenTelemetry
       def const_get_propagator(class_name)
         Kernel.const_get(class_name).text_map_propagator
       rescue NameError
-        OpenTelemetry.logger.warn("Propagator #{class_name} not available — is the gem installed?")
-        nil
+        raise ArgumentError, "propagator #{class_name} is not available; is the gem installed?"
       end
     end
   end

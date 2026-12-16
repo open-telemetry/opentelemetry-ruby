@@ -72,6 +72,10 @@ gems:
   - name: opentelemetry-config
     directory: config
 
+  - name: opentelemetry-config-api
+    directory: config_api
+    version_rb_path: lib/opentelemetry/config_api/version.rb
+
   - name: opentelemetry-test-helpers
     directory: test_helpers
     version_rb_path: lib/opentelemetry/test_helpers/version.rb
