@@ -1,5 +1,9 @@
 # Release History: opentelemetry-semantic_conventions
 
+### v1.46.0 / 2026-12-16
+
+* ADDED: Update dependency open-telemetry/semantic-conventions to v1.46.0 (#2547)
+
 ### v1.45.0 / 2026-11-17
 
 * ADDED: Update dependency open-telemetry/semantic-conventions to v1.45.0 (#2484)
