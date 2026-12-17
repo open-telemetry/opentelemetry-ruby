@@ -455,6 +455,28 @@ describe OpenTelemetry::Exporter::OTLP::Metrics::MetricsExporter do
       OpenTelemetry.logger = logger
     end
 
+    it 'returns METRICS_FAILURE from send_bytes when shutdown' do
+      stub_request(:post, 'http://localhost:4318/v1/metrics').to_return(status: 200)
+      bytes = OpenTelemetry::Exporter::OTLP::Common.as_encoded_emsr([create_metrics_data])
+
+      exporter.shutdown
+
+      _(exporter.send_bytes(bytes, timeout: nil)).must_equal(METRICS_FAILURE)
+      assert_not_requested(:post, 'http://localhost:4318/v1/metrics')
+    end
+
+    it 'does not collect or send metrics on pull after shutdown' do
+      stub_request(:post, 'http://localhost:4318/v1/metrics').to_return(status: 200)
+      meter_provider.add_metric_reader(exporter)
+      meter_provider.meter('test').create_counter('test_counter').add(5)
+
+      exporter.shutdown
+
+      _(exporter.collect).must_equal([])
+      _(exporter.pull).must_equal(METRICS_FAILURE)
+      assert_not_requested(:post, 'http://localhost:4318/v1/metrics')
+    end
+
     it 'returns METRICS_FAILURE when encryption to receiver endpoint fails' do
       exporter = OpenTelemetry::Exporter::OTLP::Metrics::MetricsExporter.new(endpoint: 'https://localhost:4318/v1/metrics')
       stub_request(:post, 'https://localhost:4318/v1/metrics').to_raise(OpenSSL::SSL::SSLError.new('enigma wedged'))
@@ -914,10 +936,10 @@ describe OpenTelemetry::Exporter::OTLP::Metrics::MetricsExporter do
 
     it 'marks the exporter as shutdown' do
       exporter.shutdown
-      _(exporter.instance_variable_get(:@shutdown)).must_equal(true)
+      _(exporter.export([])).must_equal(METRICS_FAILURE)
     end
 
-    it 'logs a warning and returns nil when already shutdown' do
+    it 'logs a warning and returns FAILURE when already shutdown' do
       log_stream = StringIO.new
       logger = OpenTelemetry.logger
       OpenTelemetry.logger = ::Logger.new(log_stream)
@@ -925,7 +947,7 @@ describe OpenTelemetry::Exporter::OTLP::Metrics::MetricsExporter do
       exporter.shutdown
       result = exporter.shutdown
 
-      _(result).must_be_nil
+      _(result).must_equal(METRICS_FAILURE)
       _(log_stream.string).must_match(/Exporter already shutdown, ignoring call/)
     ensure
       OpenTelemetry.logger = logger

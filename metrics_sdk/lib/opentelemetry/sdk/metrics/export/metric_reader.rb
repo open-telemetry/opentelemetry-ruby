@@ -54,6 +54,7 @@ module OpenTelemetry
             @mutex = Mutex.new
             @default_aggregation = DEFAULT_AGGREGATION.merge(default_aggregation || {})
             @metric_store = OpenTelemetry::SDK::Metrics::State::MetricStore.new(cardinality_limit: aggregation_cardinality_limit)
+            @stopped = false
             @metric_producers = metric_producers
             @metric_filter = metric_filter
             @timeout = timeout
@@ -71,6 +72,7 @@ module OpenTelemetry
 
           # Collects and returns the current metrics from the metric store,
           # merged with metrics from any additional configured MetricProducers.
+          # Returns an empty Array if the reader has been shut down.
           # metric_filter is optional to filter SDK batch and third-party batch metrics.
           # Currently the metric_filter is not applied to filter the sdk collected metrics.
           #
@@ -79,6 +81,11 @@ module OpenTelemetry
           #   remaining, and producers left once it runs out are skipped. Defaults
           #   to the timeout the reader was created with.
           def collect(timeout: nil)
+            if @stopped
+              OpenTelemetry.logger.warn('MetricReader already shutdown, ignoring collect request')
+              return []
+            end
+
             timeout ||= @timeout
             start_time = OpenTelemetry::Common::Utilities.timeout_timestamp
             metrics = @metric_store.collect
@@ -104,8 +111,17 @@ module OpenTelemetry
             CollectionResult.new([], Export::FAILURE)
           end
 
-          # No-op: subclasses should override to release resources.
+          # Marks this reader as shut down so subsequent collections return no metrics.
+          # Subclasses that release resources should call super.
+          #
+          # @param [optional Numeric] timeout An optional timeout in seconds.
+          # @return [Integer] SUCCESS, or FAILURE if already shut down.
           def shutdown(timeout: nil)
+            if @stopped
+              OpenTelemetry.logger.warn('Exporter already shutdown, ignoring call')
+              return Export::FAILURE
+            end
+            @stopped = true
             Export::SUCCESS
           end
 
