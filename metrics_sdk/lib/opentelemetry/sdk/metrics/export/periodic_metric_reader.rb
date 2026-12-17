@@ -9,7 +9,7 @@ module OpenTelemetry
     module Metrics
       module Export
         # PeriodicMetricReader provides a minimal example implementation.
-        class PeriodicMetricReader < MetricReader
+        class PeriodicMetricReader < MetricReader # rubocop:disable Metrics/ClassLength
           # Returns a new instance of the {PeriodicMetricReader}.
           #
           # @param [Integer] export_interval_millis the maximum interval time.
@@ -55,6 +55,8 @@ module OpenTelemetry
           # @return [Integer] SUCCESS if no error occurred, FAILURE if a
           #   non-specific failure occurred, TIMEOUT if a timeout occurred.
           def shutdown(timeout: nil)
+            return Export::FAILURE if @stopped
+
             start_time = OpenTelemetry::Common::Utilities.timeout_timestamp
             thread = lock do
               @continue = false # force termination in next iteration
@@ -68,6 +70,10 @@ module OpenTelemetry
           rescue StandardError => e
             OpenTelemetry.handle_error(exception: e, message: 'Fail to shutdown PeriodicMetricReader.')
             Export::FAILURE
+          ensure
+            # Runs after the worker's final export so that collection is not dropped.
+            # On a repeat call, super logs the already-shutdown warning.
+            super
           end
 
           # Export all metrics to the configured `Exporter` that have not yet
