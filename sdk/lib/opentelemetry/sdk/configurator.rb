@@ -220,7 +220,7 @@ module OpenTelemetry
               OpenTelemetry.logger.warn "The #{otlp_protocol} transport protocol is not supported by the OTLP exporter, spans will not be exported."
               nil
             end
-          when 'jaeger' then fetch_exporter(exporter, 'OpenTelemetry::Exporter::Jaeger::CollectorExporter')
+          when 'jaeger' then fetch_deprecated_jaeger_exporter(exporter)
           when 'zipkin' then fetch_exporter(exporter, 'OpenTelemetry::Exporter::Zipkin::Exporter')
           when 'console' then Trace::Export::SimpleSpanProcessor.new(Trace::Export::ConsoleSpanExporter.new)
           else
@@ -261,6 +261,11 @@ module OpenTelemetry
       rescue NameError
         OpenTelemetry.logger.warn "The #{name} exporter cannot be configured - please add opentelemetry-exporter-#{name} to your Gemfile, spans will not be exported"
         nil
+      end
+
+      def fetch_deprecated_jaeger_exporter(name)
+        OpenTelemetry.logger.warn 'The jaeger exporter is deprecated and support ended 2025-12-31.'
+        fetch_exporter(name, 'OpenTelemetry::Exporter::Jaeger::CollectorExporter')
       end
     end
   end
