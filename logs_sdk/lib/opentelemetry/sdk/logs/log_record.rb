@@ -24,6 +24,7 @@ module OpenTelemetry
       # Implementation of OpenTelemetry::Logs::LogRecord that records log events.
       class LogRecord < OpenTelemetry::Logs::LogRecord
         include AttributeDiscardLogger
+
         EMPTY_ATTRIBUTES = {}.freeze
 
         private_constant :EMPTY_ATTRIBUTES
@@ -183,13 +184,6 @@ module OpenTelemetry
 
             true
           end
-        end
-
-        def log_attribute_discard(message)
-          return if @attribute_discard_logged
-
-          @attribute_discard_logged = true
-          OpenTelemetry.logger.warn(message)
         end
 
         def truncate_attribute_values(attributes, attribute_length_limit)
