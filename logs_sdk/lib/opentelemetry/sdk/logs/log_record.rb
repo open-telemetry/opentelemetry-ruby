@@ -7,8 +7,15 @@
 module OpenTelemetry
   module SDK
     module Logs
+      # Emits a warning once when attributes are discarded from a log record.
+      module AttributeDiscardLogger
+        private
+
+      end
+
       # Implementation of OpenTelemetry::Logs::LogRecord that records log events.
       class LogRecord < OpenTelemetry::Logs::LogRecord
+        include AttributeDiscardLogger
         EMPTY_ATTRIBUTES = {}.freeze
 
         private_constant :EMPTY_ATTRIBUTES
@@ -105,6 +112,7 @@ module OpenTelemetry
           trim_attributes(@attributes = new_attributes&.to_h) # We need a mutable copy of attributes
         end
 
+        # Converts this log record into its data representation.
         def to_log_record_data
           LogRecordData.new(
             to_integer_nanoseconds(@timestamp),
@@ -161,7 +169,7 @@ module OpenTelemetry
               next false
             elsif !Internal.valid_value?(v)
               log_attribute_discard("Invalid log record attribute value type #{v.class} for key '#{k}'. " \
-                                    "Dropping attribute.")
+                                    'Dropping attribute.')
               next false
             end
 
