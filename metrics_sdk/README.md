@@ -440,7 +440,6 @@ The OpenTelemetry Metrics API specification requires every method of `MeterProvi
 
 `MeterProvider#force_flush` and `#shutdown` hold the provider's lock while readers collect, and collection runs asynchronous instrument callbacks. A callback must not call back into the `MeterProvider` (for example to create a meter or instrument) or it will not complete.
 
-
 ## How can I get involved?
 
 The `opentelemetry-metrics-sdk` gem source is [on github][repo-github], along with related gems including `opentelemetry-sdk`.
