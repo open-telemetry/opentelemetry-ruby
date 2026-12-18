@@ -429,6 +429,17 @@ exporter.reset  # clear accumulated snapshots between test cases
 
 For additional examples, see the [examples on github][examples-github].
 
+## Concurrency
+
+The OpenTelemetry Metrics API specification requires every method of `MeterProvider`, `Meter` and instruments to be safe for concurrent use, and the Metrics SDK specification adds the same requirement for `ExemplarReservoir`, `MetricReader` and `MetricExporter`. This SDK currently guarantees the following, without any external synchronization:
+
+* `MeterProvider`: creating meters, `#force_flush`, `#shutdown`, `#add_metric_reader` and `#add_view`.
+* `Meter`: creating instruments. Concurrent calls with an identical name, kind, unit and description return the same instrument.
+* Synchronous instruments: recording measurements (`#add`, `#record`).
+* `MetricReader` and `PeriodicMetricReader`: `#collect`, `#force_flush` and `#shutdown`. `PeriodicMetricReader` never calls its exporter's `export` concurrently.
+
+`MeterProvider#force_flush` and `#shutdown` hold the provider's lock while readers collect, and collection runs asynchronous instrument callbacks. A callback must not call back into the `MeterProvider` (for example to create a meter or instrument) or it will not complete.
+
 ## How can I get involved?
 
 The `opentelemetry-metrics-sdk` gem source is [on github][repo-github], along with related gems including `opentelemetry-sdk`.

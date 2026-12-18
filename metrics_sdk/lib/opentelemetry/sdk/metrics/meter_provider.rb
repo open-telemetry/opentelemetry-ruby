@@ -10,6 +10,9 @@ module OpenTelemetry
     # implementation.
     module Metrics
       # {MeterProvider} is the SDK implementation of {OpenTelemetry::Metrics::MeterProvider}.
+      #
+      # Meter creation are safe for concurrent use. {#force_flush} and {#shutdown}
+      # hold an internal lock while the registered readers collect.
       # rubocop:disable-next Metrics/ClassLength
       class MeterProvider < OpenTelemetry::Metrics::MeterProvider
         EMPTY_ATTRIBUTES = {}.freeze

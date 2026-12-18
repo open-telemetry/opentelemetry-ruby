@@ -8,6 +8,8 @@ module OpenTelemetry
   module Metrics
     module Instrument
       # No-op implementation of ObservableGauge.
+      #
+      # Implementations must make all methods safe for concurrent use.
       class ObservableGauge
         # Observe the ObservableGauge with fixed timeout duration.
         #

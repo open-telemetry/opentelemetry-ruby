@@ -7,6 +7,8 @@
 module OpenTelemetry
   module Metrics
     # No-op implementation of a meter provider.
+    #
+    # Implementations must make all methods safe for concurrent use.
     class MeterProvider
       # Returns a {Meter} instance.
       #
