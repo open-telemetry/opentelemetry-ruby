@@ -42,7 +42,7 @@ module OpenTelemetry
             @data_points = {}
             @registered_views = {}
             @exemplar_filter = exemplar_filter
-            @exemplar_sampling_off = exemplar_filter == Exemplar::AlwaysOffExemplarFilter ||
+            @exemplar_sampling_off = (exemplar_filter.is_a?(Module) && exemplar_filter <= Exemplar::AlwaysOffExemplarFilter) ||
                                      exemplar_reservoir&.noop?
             @exemplar_reservoir = exemplar_reservoir
             @mutex = Mutex.new

@@ -448,6 +448,17 @@ describe OpenTelemetry::SDK::Metrics::State::MetricStream do
       _(data_point.value).must_equal(1)
     end
 
+    it 'skips exemplar work when the filter is a subclass of always_off' do
+      custom_off_filter = Class.new(OpenTelemetry::SDK::Metrics::Exemplar::AlwaysOffExemplarFilter)
+      stream = build_stream.call(custom_off_filter)
+
+      OpenTelemetry::Context.stub(:current, -> { raise 'context should not be read' }) do
+        stream.update(1, {})
+      end
+
+      _(stream.data_points[{}].exemplars).must_be_nil
+    end
+
     it 'still consults the filter when it is not always_off' do
       stream = build_stream.call(OpenTelemetry::SDK::Metrics::Exemplar::AlwaysOnExemplarFilter)
 

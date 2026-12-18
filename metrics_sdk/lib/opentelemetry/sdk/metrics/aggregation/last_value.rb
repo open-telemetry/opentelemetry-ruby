@@ -73,14 +73,14 @@ module OpenTelemetry
           end
 
           def reservior_update(attributes, increment, exemplar_offer, stream_key)
+            return unless exemplar_offer
+
             reservoir = @exemplar_reservoir_storage[stream_key][attributes]
             unless reservoir
               reservoir = @exemplar_reservoir.dup
               reservoir.reset
               @exemplar_reservoir_storage[stream_key][attributes] = reservoir
             end
-
-            return unless exemplar_offer
 
             reservoir.offer(value: increment,
                             timestamp: OpenTelemetry::Common::Utilities.time_in_nanoseconds,
