@@ -11,7 +11,15 @@ module OpenTelemetry
       module AttributeDiscardLogger
         private
 
+        def log_attribute_discard(message)
+          return if @attribute_discard_logged
+
+          @attribute_discard_logged = true
+          OpenTelemetry.logger.warn(message)
+        end
       end
+
+      private_constant :AttributeDiscardLogger
 
       # Implementation of OpenTelemetry::Logs::LogRecord that records log events.
       class LogRecord < OpenTelemetry::Logs::LogRecord
