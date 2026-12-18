@@ -259,6 +259,46 @@ module OpenTelemetry
         # @deprecated Now available in the stable namespace at {OpenTelemetry::SemConv::K8S::K8S_DEPLOYMENT_UID}.
         K8S_DEPLOYMENT_UID = 'k8s.deployment.uid'
 
+        # Must be called with a key for the full attribute name. See notes below about the expectations
+        # for the state of the key.
+        #
+        # @example Usage
+        #   K8S_HPA_ANNOTATION_LAMBDA.call('some-cool-key') #=> 'k8s.hpa.annotation.some-cool-key'
+        #
+        # The annotation placed on the HorizontalPodAutoscaler, the `<key>` being the annotation name, the value being the annotation value, even if the value is empty.
+        #
+        # Examples:
+        #
+        # - An annotation `kubectl.kubernetes.io/last-applied-configuration` with value `{"apiVersion":"autoscaling/v2","kind":"HorizontalPodAutoscaler"}` SHOULD be recorded as
+        #   the `k8s.hpa.annotation.kubectl.kubernetes.io/last-applied-configuration` attribute with the same value.
+        # - An annotation `data` with empty string value SHOULD be recorded as
+        #   the `k8s.hpa.annotation.data` attribute with value `""`.
+        #
+        # > [!WARNING]> Annotation values are user-defined and may contain sensitive (PII) data.
+        #
+        # @note Stability Level: development
+        K8S_HPA_ANNOTATION_LAMBDA = ->(key) { "k8s.hpa.annotation.#{key}" }
+
+        # Must be called with a key for the full attribute name. See notes below about the expectations
+        # for the state of the key.
+        #
+        # @example Usage
+        #   K8S_HPA_LABEL_LAMBDA.call('some-cool-key') #=> 'k8s.hpa.label.some-cool-key'
+        #
+        # The label placed on the HorizontalPodAutoscaler, the `<key>` being the label name, the value being the label value, even if the value is empty.
+        #
+        # Examples:
+        #
+        # - A label `team` with value `checkout` SHOULD be recorded as
+        #   the `k8s.hpa.label.team` attribute with value `"checkout"`.
+        # - A label `data` with empty string value SHOULD be recorded as
+        #   the `k8s.hpa.label.data` attribute with value `""`.
+        #
+        # > [!WARNING]> Label values are user-defined and may contain sensitive (PII) data.
+        #
+        # @note Stability Level: development
+        K8S_HPA_LABEL_LAMBDA = ->(key) { "k8s.hpa.label.#{key}" }
+
         # The type of metric source for the horizontal pod autoscaler.
         #
         # This attribute reflects the `type` field of spec.metrics[] in the HPA.
@@ -276,20 +316,38 @@ module OpenTelemetry
         # This maps to the `apiVersion` field in the `scaleTargetRef` of the HPA spec.
         #
         # @note Stability Level: development
-        K8S_HPA_SCALETARGETREF_API_VERSION = 'k8s.hpa.scaletargetref.api_version'
+        K8S_HPA_SCALE_TARGET_REF_API_VERSION = 'k8s.hpa.scale_target_ref.api_version'
 
         # The kind of the target resource to scale for the HorizontalPodAutoscaler.
         #
         # This maps to the `kind` field in the `scaleTargetRef` of the HPA spec.
         #
         # @note Stability Level: development
-        K8S_HPA_SCALETARGETREF_KIND = 'k8s.hpa.scaletargetref.kind'
+        K8S_HPA_SCALE_TARGET_REF_KIND = 'k8s.hpa.scale_target_ref.kind'
 
         # The name of the target resource to scale for the HorizontalPodAutoscaler.
         #
         # This maps to the `name` field in the `scaleTargetRef` of the HPA spec.
         #
         # @note Stability Level: development
+        K8S_HPA_SCALE_TARGET_REF_NAME = 'k8s.hpa.scale_target_ref.name'
+
+        # Deprecated, use `k8s.hpa.scale_target_ref.api_version` instead.
+        #
+        # @note Stability Level: development
+        # @deprecated Replaced by `k8s.hpa.scale_target_ref.api_version`.
+        K8S_HPA_SCALETARGETREF_API_VERSION = 'k8s.hpa.scaletargetref.api_version'
+
+        # Deprecated, use `k8s.hpa.scale_target_ref.kind` instead.
+        #
+        # @note Stability Level: development
+        # @deprecated Replaced by `k8s.hpa.scale_target_ref.kind`.
+        K8S_HPA_SCALETARGETREF_KIND = 'k8s.hpa.scaletargetref.kind'
+
+        # Deprecated, use `k8s.hpa.scale_target_ref.name` instead.
+        #
+        # @note Stability Level: development
+        # @deprecated Replaced by `k8s.hpa.scale_target_ref.name`.
         K8S_HPA_SCALETARGETREF_NAME = 'k8s.hpa.scaletargetref.name'
 
         # The UID of the horizontal pod autoscaler.
@@ -550,6 +608,17 @@ module OpenTelemetry
         # @note Stability Level: development
         K8S_PERSISTENTVOLUME_STATUS_PHASE = 'k8s.persistentvolume.status.phase'
 
+        # The type (volume source) of the PersistentVolume.
+        #
+        # This attribute aligns with the volume source field set in the
+        # [K8s PersistentVolumeSpec](https://kubernetes.io/docs/reference/kubernetes-api/config-and-storage-resources/persistent-volume-v1/#PersistentVolumeSpec).
+        #
+        # The set of possible values is not limited to those listed here.
+        # When another volume source is used, the exact field name as reported by the Kubernetes API SHOULD be used.
+        #
+        # @note Stability Level: development
+        K8S_PERSISTENTVOLUME_TYPE = 'k8s.persistentvolume.type'
+
         # The UID of the PersistentVolume.
         #
         # @note Stability Level: development
@@ -726,6 +795,19 @@ module OpenTelemetry
         #
         # @deprecated Now available in the stable namespace at {OpenTelemetry::SemConv::K8S::K8S_POD_UID}.
         K8S_POD_UID = 'k8s.pod.uid'
+
+        # The name of the K8s Pod volume.
+        #
+        # @note Stability Level: development
+        K8S_POD_VOLUME_NAME = 'k8s.pod.volume.name'
+
+        # The type of the K8s Pod volume.
+        #
+        # The volume source declared in the Pod spec, e.g. `persistentVolumeClaim`. The type of the backing
+        # PersistentVolume is recorded in `k8s.persistentvolume.type`.
+        #
+        # @note Stability Level: development
+        K8S_POD_VOLUME_TYPE = 'k8s.pod.volume.type'
 
         # Must be called with a key for the full attribute name. See notes below about the expectations
         # for the state of the key.
@@ -999,14 +1081,16 @@ module OpenTelemetry
         # @note Stability Level: development
         K8S_STORAGECLASS_NAME = 'k8s.storageclass.name'
 
-        # The name of the K8s volume.
+        # Deprecated, use `k8s.pod.volume.name` instead.
         #
         # @note Stability Level: development
+        # @deprecated Replaced by `k8s.pod.volume.name`.
         K8S_VOLUME_NAME = 'k8s.volume.name'
 
-        # The type of the K8s volume.
+        # Deprecated, use `k8s.pod.volume.type` instead.
         #
         # @note Stability Level: development
+        # @deprecated Replaced by `k8s.pod.volume.type`.
         K8S_VOLUME_TYPE = 'k8s.volume.type'
 
         # @!endgroup
