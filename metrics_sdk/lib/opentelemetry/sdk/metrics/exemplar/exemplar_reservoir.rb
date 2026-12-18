@@ -10,6 +10,11 @@ module OpenTelemetry
       module Exemplar
         # ExemplarReservoir base class
         # Subclasses must implement offer and collect methods
+        #
+        # Implementations must make all methods safe for concurrent use. The
+        # built-in reservoirs do not yet synchronize internally and rely on the
+        # SDK serializing calls per metric stream (see
+        # https://github.com/open-telemetry/opentelemetry-ruby/issues/2367).
         class ExemplarReservoir
           # Store the info into exemplars bucket
           #

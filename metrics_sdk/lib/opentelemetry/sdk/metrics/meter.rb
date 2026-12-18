@@ -10,6 +10,9 @@ module OpenTelemetry
     # implementation.
     module Metrics
       # {Meter} is the SDK implementation of {OpenTelemetry::Metrics::Meter}.
+      #
+      # Instrument creation is safe for concurrent use. Concurrent attempts to create
+      # an instrument with identical name, kind, unit and description return the same instrument.
       class Meter < OpenTelemetry::Metrics::Meter
         NAME_REGEX = %r{\A[a-zA-Z][-./\w]{0,254}\z}
 

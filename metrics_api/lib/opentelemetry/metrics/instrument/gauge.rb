@@ -8,6 +8,8 @@ module OpenTelemetry
   module Metrics
     module Instrument
       # No-op implementation of Gauge.
+      #
+      # Implementations must make all methods safe for concurrent use.
       class Gauge
         # Record the current value for the Gauge
         #

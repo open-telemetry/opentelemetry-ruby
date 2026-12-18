@@ -8,6 +8,8 @@ module OpenTelemetry
   module Metrics
     module Instrument
       # No-op implementation of ObservableCounter.
+      #
+      # Implementations must make all methods safe for concurrent use.
       class ObservableCounter
         # Observe the ObservableCounter with fixed timeout duration.
         #

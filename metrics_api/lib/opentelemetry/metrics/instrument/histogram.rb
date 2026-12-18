@@ -8,6 +8,8 @@ module OpenTelemetry
   module Metrics
     module Instrument
       # No-op implementation of Histogram.
+      #
+      # Implementations must make all methods safe for concurrent use.
       class Histogram
         # Updates the statistics with the specified amount.
         #
