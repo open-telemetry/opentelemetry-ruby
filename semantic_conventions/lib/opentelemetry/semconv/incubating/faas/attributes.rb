@@ -24,9 +24,8 @@ module OpenTelemetry
       module FAAS
         # @!group Attribute Names
 
-        # A boolean that is true if the serverless function is executed for the first time (aka cold-start).
-        #
-        # @note Stability Level: development
+        # Whether this invocation is the first execution of the function in a fresh/new instance (aka cold start).
+        # @deprecated Replaced by `faas.invocation.cold_start`.
         FAAS_COLDSTART = 'faas.coldstart'
 
         # A string containing the schedule period as [Cron Expression](https://docs.oracle.com/cd/E12058_01/doc/doc.1014/e12030/cron_expressions.htm).
@@ -57,9 +56,20 @@ module OpenTelemetry
         # The execution environment ID as a string, that will be potentially reused for other invocations to the same function/function version.
         #
         # - **AWS Lambda:** Use the (full) log stream name.
+        # @deprecated Replaced by `faas.instance.id`.
+        FAAS_INSTANCE = 'faas.instance'
+
+        # The execution environment ID as a string, that will be potentially reused for other invocations to the same function/function version.
+        #
+        # - **AWS Lambda:** Use the (full) log stream name.
         #
         # @note Stability Level: development
-        FAAS_INSTANCE = 'faas.instance'
+        FAAS_INSTANCE_ID = 'faas.instance.id'
+
+        # Whether this invocation is the first execution of the function in a fresh/new instance (aka cold start).
+        #
+        # @note Stability Level: development
+        FAAS_INVOCATION_COLD_START = 'faas.invocation.cold_start'
 
         # The invocation ID of the current function invocation.
         #
