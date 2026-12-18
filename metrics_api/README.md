@@ -103,7 +103,7 @@ meter.register_callback([pending], callback)
 meter.unregister([pending], callback)
 ```
 
-With the SDK, the values of all callbacks on an instrument are added together into one observation. A callback that raises, or returns something other than a Numeric, is skipped, and errors are reported through `OpenTelemetry.handle_error`. Each callback runs on its own thread and is stopped after 30 seconds, so keep callbacks fast.
+With the SDK's Sum aggregation, eligible Numeric callback values are added together into one observation. LastValue keeps the last value, while histogram views record each value separately. Callback exceptions are reported through `OpenTelemetry.handle_error`; non-Numeric results are silently skipped. Each callback runs on its own thread, but callbacks have no timeout by default, so keep them fast and bounded.
 
 ### Instrument options
 

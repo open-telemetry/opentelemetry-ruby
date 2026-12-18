@@ -231,7 +231,7 @@ OpenTelemetry.meter_provider.add_view(
 )
 ```
 
-Measurements are discarded, but a dropped stream still exports a single empty data point (value `0`, no attributes) on each collection.
+Measurements are discarded, but after measurements have been recorded, a dropped stream still exports zero-valued, attribute-free data points. The current implementation keeps one point per distinct retained measurement attribute set, so a collection may contain multiple empty points.
 
 #### Restrict which attribute keys are retained
 
@@ -283,7 +283,7 @@ All options except the name are optional. A view applies to an instrument only w
 
 ### Cardinality limits
 
-A metric stream exports at most 2000 data points per collection by default. When a measurement arrives with a new attribute set after the limit is reached, it is folded into a single overflow data point with the attribute `otel.metric.overflow = true`, which counts toward the limit. Measurements are never lost. The limit can be changed in two places:
+Sum, LastValue and histogram streams export at most 2000 data points per collection by default. When a new attribute set cannot get its own data point within the limit, its measurement goes into a single overflow data point with the attribute `otel.metric.overflow = true`, which counts toward the limit. Sum and histogram aggregations combine overflow measurements; LastValue retains only the latest overflow value. Drop does not enforce this limit. The limit can be changed in two places:
 
 ```ruby
 # On a reader: an Integer applies to every instrument kind...
@@ -367,9 +367,13 @@ OpenTelemetry.meter_provider.force_flush
 OpenTelemetry.meter_provider.shutdown
 ```
 
+<<<<<<< HEAD
 After `shutdown`, a reader stops collecting and exporting. Calling `shutdown` again logs a warning and returns `FAILURE`. The same applies to `ConsoleMetricPullExporter` and `InMemoryMetricPullExporter`, which are readers too.
 
 The reader exports from a background thread. When the process forks (for example in Puma or Unicorn workers), the SDK restarts that thread in the child and skips metrics already recorded in the parent, so each worker reports only its own measurements. This applies to readers on the global meter provider set up by `OpenTelemetry::SDK.configure`.
+=======
+The reader exports from a background thread. When the process forks (for example in Puma or Unicorn workers), the SDK restarts that thread in the child and performs an initial collection. This clears pending delta data, but cumulative aggregations retain measurements recorded in the parent, so workers are not guaranteed to report only their own measurements. This applies to readers on the global meter provider set up by `OpenTelemetry::SDK.configure`.
+>>>>>>> 6dfa08f7d11ab4671962cb4f38a64a0017ea0691
 
 ### Bridging pre-aggregated metrics with MetricProducer
 
@@ -427,7 +431,7 @@ The filter is only applied by producers that call `metric_filter.filter(metrics)
 
 ### Reading the collection status
 
-`MetricReader#collect` returns the collected metrics. Use `collect_with_result` when you also need to know whether the collection succeeded. It returns a `CollectionResult` with `metrics` and a `status` of `OpenTelemetry::SDK::Metrics::Export::SUCCESS`, `FAILURE` or `TIMEOUT`:
+`MetricReader#collect` returns the collected metrics. Use `collect_with_result` to obtain a `CollectionResult` with `metrics` and a `status` of `OpenTelemetry::SDK::Metrics::Export::SUCCESS`, `FAILURE` or `TIMEOUT`. Producer failures are reported separately through `OpenTelemetry.handle_error` and do not necessarily change the collection status; SUCCESS may include partial producer data:
 
 ```ruby
 result = reader.collect_with_result(timeout: 5)
@@ -508,7 +512,7 @@ latency = meter.create_histogram(
 OpenTelemetry.meter_provider.disable_exemplar_filter
 ```
 
-This applies to instruments created afterwards. Set `OTEL_METRICS_EXEMPLAR_FILTER=always_off` to disable exemplars for every instrument.
+This applies to instruments created afterwards that do not specify their own `exemplar_filter:`. Set `OTEL_METRICS_EXEMPLAR_FILTER=always_off` before configuration to make disabled exemplars the provider's initial default; explicit per-instrument filters and later calls to `enable_exemplar_filter` can override it.
 
 ### Using InMemoryMetricPullExporter for testing
 
