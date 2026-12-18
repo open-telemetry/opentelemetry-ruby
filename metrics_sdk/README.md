@@ -367,13 +367,7 @@ OpenTelemetry.meter_provider.force_flush
 OpenTelemetry.meter_provider.shutdown
 ```
 
-<<<<<<< HEAD
-After `shutdown`, a reader stops collecting and exporting. Calling `shutdown` again logs a warning and returns `FAILURE`. The same applies to `ConsoleMetricPullExporter` and `InMemoryMetricPullExporter`, which are readers too.
-
-The reader exports from a background thread. When the process forks (for example in Puma or Unicorn workers), the SDK restarts that thread in the child and skips metrics already recorded in the parent, so each worker reports only its own measurements. This applies to readers on the global meter provider set up by `OpenTelemetry::SDK.configure`.
-=======
 The reader exports from a background thread. When the process forks (for example in Puma or Unicorn workers), the SDK restarts that thread in the child and performs an initial collection. This clears pending delta data, but cumulative aggregations retain measurements recorded in the parent, so workers are not guaranteed to report only their own measurements. This applies to readers on the global meter provider set up by `OpenTelemetry::SDK.configure`.
->>>>>>> 6dfa08f7d11ab4671962cb4f38a64a0017ea0691
 
 ### Bridging pre-aggregated metrics with MetricProducer
 
