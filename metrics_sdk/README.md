@@ -367,6 +367,8 @@ OpenTelemetry.meter_provider.force_flush
 OpenTelemetry.meter_provider.shutdown
 ```
 
+After `shutdown`, a reader stops collecting and exporting. Calling `shutdown` again logs a warning and returns `FAILURE`. The same applies to `ConsoleMetricPullExporter` and `InMemoryMetricPullExporter`, which are readers too.
+
 The reader exports from a background thread. When the process forks (for example in Puma or Unicorn workers), the SDK restarts that thread in the child and skips metrics already recorded in the parent, so each worker reports only its own measurements. This applies to readers on the global meter provider set up by `OpenTelemetry::SDK.configure`.
 
 ### Bridging pre-aggregated metrics with MetricProducer
@@ -439,6 +441,8 @@ else # result.failure?: the error was reported to OpenTelemetry.handle_error and
   OpenTelemetry.logger.warn('collection failed')
 end
 ```
+
+After the reader is shut down, `collect` logs a warning and returns an empty Array, so `collect_with_result` reports `SUCCESS` with empty `metrics`.
 
 ### Exemplars
 
@@ -528,6 +532,8 @@ snapshots.first.data_points.first.value # => 5
 
 exporter.reset  # clear accumulated snapshots between test cases
 ```
+
+Once the exporter is shut down, `pull` no longer adds snapshots.
 
 For runnable examples covering views, attribute keys, cardinality limits, producers and filters, exemplars and asynchronous instruments, see the [examples on github][examples-github] (`examples/metrics_sdk`).
 
