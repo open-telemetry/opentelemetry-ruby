@@ -79,7 +79,7 @@ module OpenTelemetry
 
         # The memory state
         #
-        # @note Stability Level: development
+        # @note Stability Level: release_candidate
         SYSTEM_MEMORY_STATE = 'system.memory.state'
 
         # Deprecated, use `network.connection.state` instead.

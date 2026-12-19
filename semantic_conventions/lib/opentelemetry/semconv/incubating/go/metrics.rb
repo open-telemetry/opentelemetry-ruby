@@ -94,6 +94,13 @@ module OpenTelemetry
         # @note Stability Level: development
         GO_MEMORY_USED = 'go.memory.used'
 
+        # Approximate cumulative time goroutines have spent blocked on a `sync.Mutex`, `sync.RWMutex`, or runtime-internal lock.
+        #
+        # Computed from `/sync/mutex/wait/total:seconds`. This metric is useful for identifying global changes in lock contention. Collect a mutex or block profile using the `runtime/pprof` package for more detailed contention data.
+        #
+        # @note Stability Level: development
+        GO_MUTEX_WAIT_TIME = 'go.mutex.wait.time'
+
         # The number of OS threads that can execute user-level Go code simultaneously.
         #
         # Computed from `/sched/gomaxprocs:threads`.

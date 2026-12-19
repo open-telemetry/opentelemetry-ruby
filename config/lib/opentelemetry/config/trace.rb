@@ -101,7 +101,7 @@ module OpenTelemetry
           client_certificate_file: cfg.tls&.cert_file,
           client_key_file: cfg.tls&.key_file,
           ssl_verify_mode: OpenSSL::SSL::VERIFY_PEER,
-          headers: headers_to_hash(cfg),
+          headers: OTLP.headers_to_hash(cfg),
           compression: cfg.compression || Defaults::OTLP_HTTP_EXPORTER[:compression],
           timeout: (cfg.timeout || Defaults::OTLP_HTTP_EXPORTER[:timeout]) / 1000.0
         )
@@ -156,25 +156,6 @@ module OpenTelemetry
           event_attribute_length_limit: nil,
           link_attribute_count_limit: limits_cfg&.link_attribute_count_limit || Defaults::SPAN_LIMITS[:link_attribute_count_limit]
         )
-      end
-
-      # Converts the OTLP exporter headers (array of NameStringValuePair structs)
-      # into a flat Hash. Falls back to the comma-separated headers_list string.
-      def headers_to_hash(cfg)
-        headers = {}
-
-        Array(cfg.headers).each do |pair|
-          headers[pair.name] = pair.value if pair&.name
-        end
-
-        if headers.empty? && cfg.headers_list.is_a?(String)
-          cfg.headers_list.split(',').each do |entry|
-            key, value = entry.strip.split('=', 2)
-            headers[key] = value if key && value
-          end
-        end
-
-        headers
       end
     end
 

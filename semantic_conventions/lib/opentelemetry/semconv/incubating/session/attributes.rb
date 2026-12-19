@@ -27,11 +27,13 @@ module OpenTelemetry
         # A unique ID to identify a session.
         #
         # @note Stability Level: development
+        # @deprecated Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).
         SESSION_ID = 'session.id'
 
         # The previous `session.id` for this user, when known.
         #
         # @note Stability Level: development
+        # @deprecated Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).
         SESSION_PREVIOUS_ID = 'session.previous_id'
 
         # @!endgroup
