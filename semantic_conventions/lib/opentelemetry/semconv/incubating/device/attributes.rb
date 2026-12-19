@@ -38,6 +38,7 @@ module OpenTelemetry
         # > Any instrumentation providing this identifier MUST implement it as an opt-in feature.> See [`app.installation.id`](/docs/registry/attributes/app.md#app-installation-id)>  for a more privacy-preserving alternative.
         #
         # @note Stability Level: development
+        # @deprecated Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).
         DEVICE_ID = 'device.id'
 
         # The name of the device manufacturer
@@ -45,6 +46,7 @@ module OpenTelemetry
         # The Android OS provides this field via [Build](https://developer.android.com/reference/android/os/Build#MANUFACTURER). iOS apps SHOULD hardcode the value `Apple`.
         #
         # @note Stability Level: development
+        # @deprecated Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).
         DEVICE_MANUFACTURER = 'device.manufacturer'
 
         # The model identifier for the device
@@ -52,6 +54,7 @@ module OpenTelemetry
         # It's recommended this value represents a machine-readable version of the model identifier rather than the market or consumer-friendly name of the device.
         #
         # @note Stability Level: development
+        # @deprecated Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).
         DEVICE_MODEL_IDENTIFIER = 'device.model.identifier'
 
         # The marketing name for the device model
@@ -59,6 +62,7 @@ module OpenTelemetry
         # It's recommended this value represents a human-readable version of the device model rather than a machine-readable alternative.
         #
         # @note Stability Level: development
+        # @deprecated Moved to the [OpenTelemetry Client-Side semantic conventions repository](https://github.com/open-telemetry/semantic-conventions-client-side).
         DEVICE_MODEL_NAME = 'device.model.name'
 
         # @!endgroup

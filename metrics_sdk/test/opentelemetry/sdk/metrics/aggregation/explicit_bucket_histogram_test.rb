@@ -114,7 +114,7 @@ describe OpenTelemetry::SDK::Metrics::Aggregation::ExplicitBucketHistogram do
       _(hdps[0].bucket_counts).must_equal([1, 2, 2, 0, 0, 0, 0, 0, 0, 0, 0])
       _(hdps[0].explicit_bounds).must_equal([0, 5, 10, 25, 50, 75, 100, 250, 500, 1000])
 
-      _(hdps[1].attributes).must_equal('foo' => 'bar')
+      _(hdps[1].attributes).must_equal({ 'foo' => 'bar' })
       _(hdps[1].count).must_equal(5)
       _(hdps[1].sum).must_equal(148)
       _(hdps[1].min).must_equal(-10)
@@ -269,6 +269,27 @@ describe OpenTelemetry::SDK::Metrics::Aggregation::ExplicitBucketHistogram do
         ebh.update(0, {}, data_points, cardinality_limit)
         _(ebh.collect(start_time, end_time, data_points)[0].explicit_bounds).must_equal([1, 2, 4])
       end
+    end
+
+    it 'ignores NaN measurements so they do not poison the sum' do
+      ebh.update(1, {}, data_points, cardinality_limit)
+      ebh.update(Float::NAN, {}, data_points, cardinality_limit)
+      ebh.update(2, {}, data_points, cardinality_limit)
+
+      hdp = ebh.collect(start_time, end_time, data_points)[0]
+      _(hdp.sum).must_equal(3)
+      _(hdp.count).must_equal(2)
+    end
+
+    it 'ignores +/-Infinity measurements so they do not poison the sum' do
+      ebh.update(1, {}, data_points, cardinality_limit)
+      ebh.update(Float::INFINITY, {}, data_points, cardinality_limit)
+      ebh.update(-Float::INFINITY, {}, data_points, cardinality_limit)
+      ebh.update(2, {}, data_points, cardinality_limit)
+
+      hdp = ebh.collect(start_time, end_time, data_points)[0]
+      _(hdp.sum).must_equal(3)
+      _(hdp.count).must_equal(2)
     end
 
     describe 'with recording min max disabled' do
