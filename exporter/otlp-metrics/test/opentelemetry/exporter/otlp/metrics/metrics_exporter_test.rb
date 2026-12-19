@@ -24,7 +24,7 @@ describe OpenTelemetry::Exporter::OTLP::Metrics::MetricsExporter do
     it 'initializes with defaults' do
       exp = OpenTelemetry::Exporter::OTLP::Metrics::MetricsExporter.new
       _(exp).wont_be_nil
-      _(exp.instance_variable_get(:@headers)).must_equal('User-Agent' => METRICS_DEFAULT_USER_AGENT)
+      _(exp.instance_variable_get(:@headers)).must_equal({ 'User-Agent' => METRICS_DEFAULT_USER_AGENT })
       _(exp.instance_variable_get(:@timeout)).must_equal 10.0
       _(exp.instance_variable_get(:@path)).must_equal '/v1/metrics'
       _(exp.instance_variable_get(:@compression)).must_equal 'gzip'
@@ -92,7 +92,7 @@ describe OpenTelemetry::Exporter::OTLP::Metrics::MetricsExporter do
                                                 'OTEL_EXPORTER_OTLP_TIMEOUT' => '11') do
         OpenTelemetry::Exporter::OTLP::Metrics::MetricsExporter.new
       end
-      _(exp.instance_variable_get(:@headers)).must_equal('a' => 'b', 'c' => 'd', 'User-Agent' => METRICS_DEFAULT_USER_AGENT)
+      _(exp.instance_variable_get(:@headers)).must_equal({ 'a' => 'b', 'c' => 'd', 'User-Agent' => METRICS_DEFAULT_USER_AGENT })
       _(exp.instance_variable_get(:@timeout)).must_equal 11.0
       _(exp.instance_variable_get(:@path)).must_equal '/v1/metrics'
       _(exp.instance_variable_get(:@compression)).must_equal 'gzip'
@@ -124,7 +124,7 @@ describe OpenTelemetry::Exporter::OTLP::Metrics::MetricsExporter do
                                                                     ssl_verify_mode: OpenSSL::SSL::VERIFY_NONE,
                                                                     timeout: 12)
       end
-      _(exp.instance_variable_get(:@headers)).must_equal('x' => 'y', 'User-Agent' => METRICS_DEFAULT_USER_AGENT)
+      _(exp.instance_variable_get(:@headers)).must_equal({ 'x' => 'y', 'User-Agent' => METRICS_DEFAULT_USER_AGENT })
       _(exp.instance_variable_get(:@timeout)).must_equal 12.0
       _(exp.instance_variable_get(:@path)).must_equal ''
       _(exp.instance_variable_get(:@compression)).must_equal 'gzip'
@@ -176,14 +176,14 @@ describe OpenTelemetry::Exporter::OTLP::Metrics::MetricsExporter do
 
     it 'restricts explicit headers to a String or Hash' do
       exp = OpenTelemetry::Exporter::OTLP::Metrics::MetricsExporter.new(headers: { 'token' => 'über' })
-      _(exp.instance_variable_get(:@headers)).must_equal('token' => 'über', 'User-Agent' => METRICS_DEFAULT_USER_AGENT)
+      _(exp.instance_variable_get(:@headers)).must_equal({ 'token' => 'über', 'User-Agent' => METRICS_DEFAULT_USER_AGENT })
 
       exp = OpenTelemetry::Exporter::OTLP::Metrics::MetricsExporter.new(headers: 'token=%C3%BCber')
-      _(exp.instance_variable_get(:@headers)).must_equal('token' => 'über', 'User-Agent' => METRICS_DEFAULT_USER_AGENT)
+      _(exp.instance_variable_get(:@headers)).must_equal({ 'token' => 'über', 'User-Agent' => METRICS_DEFAULT_USER_AGENT })
 
       error = _ do
         exp = OpenTelemetry::Exporter::OTLP::Metrics::MetricsExporter.new(headers: Object.new)
-        _(exp.instance_variable_get(:@headers)).must_equal('token' => 'über')
+        _(exp.instance_variable_get(:@headers)).must_equal({ 'token' => 'über' })
       end.must_raise(ArgumentError)
       _(error.message).must_match(/headers/i)
     end
@@ -191,11 +191,11 @@ describe OpenTelemetry::Exporter::OTLP::Metrics::MetricsExporter do
     it 'ignores later mutations of a headers Hash parameter' do
       a_hash_to_mutate_later = { 'token' => 'über' }
       exp = OpenTelemetry::Exporter::OTLP::Metrics::MetricsExporter.new(headers: a_hash_to_mutate_later)
-      _(exp.instance_variable_get(:@headers)).must_equal('token' => 'über', 'User-Agent' => METRICS_DEFAULT_USER_AGENT)
+      _(exp.instance_variable_get(:@headers)).must_equal({ 'token' => 'über', 'User-Agent' => METRICS_DEFAULT_USER_AGENT })
 
       a_hash_to_mutate_later['token'] = 'unter'
       a_hash_to_mutate_later['oops'] = 'i forgot to add this, too'
-      _(exp.instance_variable_get(:@headers)).must_equal('token' => 'über', 'User-Agent' => METRICS_DEFAULT_USER_AGENT)
+      _(exp.instance_variable_get(:@headers)).must_equal({ 'token' => 'über', 'User-Agent' => METRICS_DEFAULT_USER_AGENT })
     end
 
     describe 'Headers Environment Variable' do
@@ -203,60 +203,60 @@ describe OpenTelemetry::Exporter::OTLP::Metrics::MetricsExporter do
         exp = OpenTelemetry::TestHelpers.with_env('OTEL_EXPORTER_OTLP_HEADERS' => 'a=b,c=d==,e=f') do
           OpenTelemetry::Exporter::OTLP::Metrics::MetricsExporter.new
         end
-        _(exp.instance_variable_get(:@headers)).must_equal('a' => 'b', 'c' => 'd==', 'e' => 'f', 'User-Agent' => METRICS_DEFAULT_USER_AGENT)
+        _(exp.instance_variable_get(:@headers)).must_equal({ 'a' => 'b', 'c' => 'd==', 'e' => 'f', 'User-Agent' => METRICS_DEFAULT_USER_AGENT })
 
         exp = OpenTelemetry::TestHelpers.with_env('OTEL_EXPORTER_OTLP_METRICS_HEADERS' => 'a=b,c=d==,e=f') do
           OpenTelemetry::Exporter::OTLP::Metrics::MetricsExporter.new
         end
-        _(exp.instance_variable_get(:@headers)).must_equal('a' => 'b', 'c' => 'd==', 'e' => 'f', 'User-Agent' => METRICS_DEFAULT_USER_AGENT)
+        _(exp.instance_variable_get(:@headers)).must_equal({ 'a' => 'b', 'c' => 'd==', 'e' => 'f', 'User-Agent' => METRICS_DEFAULT_USER_AGENT })
       end
 
       it 'trims any leading or trailing whitespaces in keys and values' do
         exp = OpenTelemetry::TestHelpers.with_env('OTEL_EXPORTER_OTLP_HEADERS' => 'a =  b  ,c=d , e=f') do
           OpenTelemetry::Exporter::OTLP::Metrics::MetricsExporter.new
         end
-        _(exp.instance_variable_get(:@headers)).must_equal('a' => 'b', 'c' => 'd', 'e' => 'f', 'User-Agent' => METRICS_DEFAULT_USER_AGENT)
+        _(exp.instance_variable_get(:@headers)).must_equal({ 'a' => 'b', 'c' => 'd', 'e' => 'f', 'User-Agent' => METRICS_DEFAULT_USER_AGENT })
 
         exp = OpenTelemetry::TestHelpers.with_env('OTEL_EXPORTER_OTLP_METRICS_HEADERS' => 'a =  b  ,c=d , e=f') do
           OpenTelemetry::Exporter::OTLP::Metrics::MetricsExporter.new
         end
-        _(exp.instance_variable_get(:@headers)).must_equal('a' => 'b', 'c' => 'd', 'e' => 'f', 'User-Agent' => METRICS_DEFAULT_USER_AGENT)
+        _(exp.instance_variable_get(:@headers)).must_equal({ 'a' => 'b', 'c' => 'd', 'e' => 'f', 'User-Agent' => METRICS_DEFAULT_USER_AGENT })
       end
 
       it 'decodes values as URL encoded UTF-8 strings' do
         exp = OpenTelemetry::TestHelpers.with_env('OTEL_EXPORTER_OTLP_HEADERS' => 'token=%C3%BCber') do
           OpenTelemetry::Exporter::OTLP::Metrics::MetricsExporter.new
         end
-        _(exp.instance_variable_get(:@headers)).must_equal('token' => 'über', 'User-Agent' => METRICS_DEFAULT_USER_AGENT)
+        _(exp.instance_variable_get(:@headers)).must_equal({ 'token' => 'über', 'User-Agent' => METRICS_DEFAULT_USER_AGENT })
 
         exp = OpenTelemetry::TestHelpers.with_env('OTEL_EXPORTER_OTLP_HEADERS' => '%C3%BCber=token') do
           OpenTelemetry::Exporter::OTLP::Metrics::MetricsExporter.new
         end
-        _(exp.instance_variable_get(:@headers)).must_equal('über' => 'token', 'User-Agent' => METRICS_DEFAULT_USER_AGENT)
+        _(exp.instance_variable_get(:@headers)).must_equal({ 'über' => 'token', 'User-Agent' => METRICS_DEFAULT_USER_AGENT })
 
         exp = OpenTelemetry::TestHelpers.with_env('OTEL_EXPORTER_OTLP_METRICS_HEADERS' => 'token=%C3%BCber') do
           OpenTelemetry::Exporter::OTLP::Metrics::MetricsExporter.new
         end
-        _(exp.instance_variable_get(:@headers)).must_equal('token' => 'über', 'User-Agent' => METRICS_DEFAULT_USER_AGENT)
+        _(exp.instance_variable_get(:@headers)).must_equal({ 'token' => 'über', 'User-Agent' => METRICS_DEFAULT_USER_AGENT })
 
         exp = OpenTelemetry::TestHelpers.with_env('OTEL_EXPORTER_OTLP_METRICS_HEADERS' => '%C3%BCber=token') do
           OpenTelemetry::Exporter::OTLP::Metrics::MetricsExporter.new
         end
-        _(exp.instance_variable_get(:@headers)).must_equal('über' => 'token', 'User-Agent' => METRICS_DEFAULT_USER_AGENT)
+        _(exp.instance_variable_get(:@headers)).must_equal({ 'über' => 'token', 'User-Agent' => METRICS_DEFAULT_USER_AGENT })
       end
 
       it 'appends the default user agent to one provided in config' do
         exp = OpenTelemetry::TestHelpers.with_env('OTEL_EXPORTER_OTLP_HEADERS' => 'User-Agent=%C3%BCber/3.2.1') do
           OpenTelemetry::Exporter::OTLP::Metrics::MetricsExporter.new
         end
-        _(exp.instance_variable_get(:@headers)).must_equal('User-Agent' => "über/3.2.1 #{METRICS_DEFAULT_USER_AGENT}")
+        _(exp.instance_variable_get(:@headers)).must_equal({ 'User-Agent' => "über/3.2.1 #{METRICS_DEFAULT_USER_AGENT}" })
       end
 
       it 'prefers METRICS specific variable' do
         exp = OpenTelemetry::TestHelpers.with_env('OTEL_EXPORTER_OTLP_HEADERS' => 'a=b,c=d==,e=f', 'OTEL_EXPORTER_OTLP_METRICS_HEADERS' => 'token=%C3%BCber') do
           OpenTelemetry::Exporter::OTLP::Metrics::MetricsExporter.new
         end
-        _(exp.instance_variable_get(:@headers)).must_equal('token' => 'über', 'User-Agent' => METRICS_DEFAULT_USER_AGENT)
+        _(exp.instance_variable_get(:@headers)).must_equal({ 'token' => 'über', 'User-Agent' => METRICS_DEFAULT_USER_AGENT })
       end
 
       it 'fails fast when header values are missing' do
@@ -453,6 +453,28 @@ describe OpenTelemetry::Exporter::OTLP::Metrics::MetricsExporter do
       assert_not_requested(:post, 'http://localhost:4318/v1/metrics')
     ensure
       OpenTelemetry.logger = logger
+    end
+
+    it 'returns METRICS_FAILURE from send_bytes when shutdown' do
+      stub_request(:post, 'http://localhost:4318/v1/metrics').to_return(status: 200)
+      bytes = OpenTelemetry::Exporter::OTLP::Common.as_encoded_emsr([create_metrics_data])
+
+      exporter.shutdown
+
+      _(exporter.send_bytes(bytes, timeout: nil)).must_equal(METRICS_FAILURE)
+      assert_not_requested(:post, 'http://localhost:4318/v1/metrics')
+    end
+
+    it 'does not collect or send metrics on pull after shutdown' do
+      stub_request(:post, 'http://localhost:4318/v1/metrics').to_return(status: 200)
+      meter_provider.add_metric_reader(exporter)
+      meter_provider.meter('test').create_counter('test_counter').add(5)
+
+      exporter.shutdown
+
+      _(exporter.collect).must_equal([])
+      _(exporter.pull).must_equal(METRICS_FAILURE)
+      assert_not_requested(:post, 'http://localhost:4318/v1/metrics')
     end
 
     it 'returns METRICS_FAILURE when encryption to receiver endpoint fails' do
@@ -914,10 +936,10 @@ describe OpenTelemetry::Exporter::OTLP::Metrics::MetricsExporter do
 
     it 'marks the exporter as shutdown' do
       exporter.shutdown
-      _(exporter.instance_variable_get(:@shutdown)).must_equal(true)
+      _(exporter.export([])).must_equal(METRICS_FAILURE)
     end
 
-    it 'logs a warning and returns nil when already shutdown' do
+    it 'logs a warning and returns FAILURE when already shutdown' do
       log_stream = StringIO.new
       logger = OpenTelemetry.logger
       OpenTelemetry.logger = ::Logger.new(log_stream)
@@ -925,7 +947,7 @@ describe OpenTelemetry::Exporter::OTLP::Metrics::MetricsExporter do
       exporter.shutdown
       result = exporter.shutdown
 
-      _(result).must_be_nil
+      _(result).must_equal(METRICS_FAILURE)
       _(log_stream.string).must_match(/Exporter already shutdown, ignoring call/)
     ensure
       OpenTelemetry.logger = logger
