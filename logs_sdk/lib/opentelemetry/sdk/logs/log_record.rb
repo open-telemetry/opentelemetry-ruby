@@ -21,9 +21,21 @@ module OpenTelemetry
 
       private_constant :AttributeDiscardLogger
 
+      # Converts timestamps to the integer nanosecond representation used by OTLP.
+      module TimestampConverter
+        private
+
+        def to_integer_nanoseconds(timestamp)
+          (timestamp.to_r * (10**9)).to_i if timestamp.is_a?(Time)
+        end
+      end
+
+      private_constant :TimestampConverter
+
       # Implementation of OpenTelemetry::Logs::LogRecord that records log events.
       class LogRecord < OpenTelemetry::Logs::LogRecord
         include AttributeDiscardLogger
+        include TimestampConverter
 
         EMPTY_ATTRIBUTES = {}.freeze
 
@@ -141,10 +153,6 @@ module OpenTelemetry
         end
 
         private
-
-        def to_integer_nanoseconds(timestamp)
-          (timestamp.to_r * (10**9)).to_i if timestamp.is_a?(Time)
-        end
 
         def trim_attributes(attrs)
           return if attrs.nil?
