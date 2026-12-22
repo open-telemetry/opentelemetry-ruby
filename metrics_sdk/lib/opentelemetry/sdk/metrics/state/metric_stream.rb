@@ -42,6 +42,8 @@ module OpenTelemetry
             @data_points = {}
             @registered_views = {}
             @exemplar_filter = exemplar_filter
+            @exemplar_sampling_off = (exemplar_filter.is_a?(Module) && exemplar_filter <= Exemplar::AlwaysOffExemplarFilter) ||
+                                     exemplar_reservoir&.noop?
             @exemplar_reservoir = exemplar_reservoir
             @mutex = Mutex.new
 
@@ -55,16 +57,16 @@ module OpenTelemetry
           # @param [Object, nil] exemplar_reservoir the instrument's exemplar reservoir
           # @return [Object] a new aggregation, owned by this stream
           def build_aggregation(preferred, exemplar_reservoir)
-            defaults = OpenTelemetry::SDK::Metrics::Export::MetricReader::DEFAULT_AGGREGATION
+            defaults = Export::MetricReader::DEFAULT_AGGREGATION
             aggregation_class = (preferred || defaults)[@instrument_kind] || defaults[@instrument_kind]
 
             if aggregation_class.nil?
               OpenTelemetry.logger.warn("Unknown instrument kind: #{@instrument_kind}, defaulting to Drop aggregation")
-              aggregation_class = OpenTelemetry::SDK::Metrics::Aggregation::Drop
+              aggregation_class = Aggregation::Drop
             end
 
             kwargs = { exemplar_reservoir: exemplar_reservoir }
-            if aggregation_class <= OpenTelemetry::SDK::Metrics::Aggregation::Sum
+            if aggregation_class <= Aggregation::Sum
               kwargs[:monotonic] = %i[counter observable_counter].include?(@instrument_kind)
               kwargs[:instrument_kind] = @instrument_kind
               kwargs[:aggregation_temporality] = :cumulative if %i[up_down_counter observable_up_down_counter].include?(@instrument_kind)
@@ -188,7 +190,7 @@ module OpenTelemetry
 
           # Returns whether the exemplar filter accepts this measurement.
           def should_offer_exemplar?(value, attributes)
-            return false if @exemplar_reservoir&.noop?
+            return false if @exemplar_sampling_off
 
             context = OpenTelemetry::Context.current
             time = OpenTelemetry::Common::Utilities.time_in_nanoseconds
