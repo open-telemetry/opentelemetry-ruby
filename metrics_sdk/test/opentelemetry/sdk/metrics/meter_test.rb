@@ -54,6 +54,39 @@ describe OpenTelemetry::SDK::Metrics::Meter do
     end
   end
 
+  describe 'instrumentation scope schema_url' do
+    let(:metric_exporter) { OpenTelemetry::SDK::Metrics::Export::InMemoryMetricPullExporter.new }
+
+    before do
+      reset_metrics_sdk
+      OpenTelemetry::SDK.configure
+      OpenTelemetry.meter_provider.add_metric_reader(metric_exporter)
+    end
+
+    it 'defaults schema_url to an empty string' do
+      meter = OpenTelemetry::SDK::Metrics::Meter.new('test', '1.0', OpenTelemetry.meter_provider)
+
+      _(meter.instance_variable_get(:@instrumentation_scope).schema_url).must_equal('')
+    end
+
+    it 'propagates schema_url through to exported metric data' do
+      schema_url = 'https://opentelemetry.io/schemas/1.45.0'
+      OpenTelemetry.meter_provider.meter('test', schema_url: schema_url).create_counter('a_counter').add(1)
+
+      metric_exporter.pull
+      _(metric_exporter.metric_snapshots[0].instrumentation_scope.schema_url).must_equal(schema_url)
+    end
+
+    it 'freezes the recorded schema_url without freezing the string it was given' do
+      schema_url = +'https://opentelemetry.io/schemas/1.45.0'
+      OpenTelemetry.meter_provider.meter('test', schema_url: schema_url).create_counter('a_counter').add(1)
+
+      metric_exporter.pull
+      _(metric_exporter.metric_snapshots[0].instrumentation_scope.schema_url.frozen?).must_equal(true)
+      _(schema_url.frozen?).must_equal(false)
+    end
+  end
+
   describe '#create_counter' do
     it 'creates a counter instrument' do
       instrument = meter.create_counter('a_counter', unit: 'minutes', description: 'useful description')

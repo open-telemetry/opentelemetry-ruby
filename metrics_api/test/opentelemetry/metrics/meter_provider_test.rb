@@ -28,6 +28,13 @@ describe OpenTelemetry::Metrics::MeterProvider do
       _(meter).must_be_instance_of(OpenTelemetry::Metrics::Meter)
     end
 
+    it 'optionally accepts a schema_url' do
+      meter_provider = build_meter_provider
+      meter = meter_provider.meter('name', schema_url: 'https://opentelemetry.io/schemas/1.45.0')
+
+      _(meter).must_be_instance_of(OpenTelemetry::Metrics::Meter)
+    end
+
     it 'treats nil attributes the same as no attributes' do
       meter_provider = build_meter_provider
       meter1 = meter_provider.meter('name')

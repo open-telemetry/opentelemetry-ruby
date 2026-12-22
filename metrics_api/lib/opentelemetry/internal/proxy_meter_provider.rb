@@ -13,7 +13,7 @@ module OpenTelemetry
     # It delegates to a "real" MeterProvider after the global meter provider is registered.
     # It returns {ProxyMeter} instances until the delegate is installed.
     class ProxyMeterProvider < Metrics::MeterProvider
-      Key = Struct.new(:name, :version, :attributes)
+      Key = Struct.new(:name, :version, :attributes, :schema_url)
       private_constant(:Key)
 
       # Returns a new {ProxyMeterProvider} instance.
@@ -37,7 +37,7 @@ module OpenTelemetry
 
         @mutex.synchronize do
           @delegate = provider
-          @registry.each { |key, meter| meter.delegate = provider.meter(key.name, version: key.version) }
+          @registry.each { |key, meter| meter.delegate = provider.meter(key.name, version: key.version, attributes: key.attributes, schema_url: key.schema_url) }
         end
       end
 
@@ -47,13 +47,14 @@ module OpenTelemetry
       # @param [optional String] version Instrumentation scope version
       # @param [optional Hash{String => String, Numeric, Boolean, Array<String, Numeric, Boolean>}] attributes
       #   Instrumentation scope attributes
+      # @param [optional String] schema_url Instrumentation scope schema URL
       #
       # @return [Meter]
-      def meter(name = nil, version: nil, attributes: nil)
+      def meter(name = nil, version: nil, attributes: nil, schema_url: nil)
         @mutex.synchronize do
-          return @delegate.meter(name, version: version, attributes: attributes) unless @delegate.nil?
+          return @delegate.meter(name, version: version, attributes: attributes, schema_url: schema_url) unless @delegate.nil?
 
-          @registry[Key.new(name, version, attributes)] ||= ProxyMeter.new
+          @registry[Key.new(name, version, attributes, schema_url)] ||= ProxyMeter.new
         end
       end
     end

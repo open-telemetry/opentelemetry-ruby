@@ -236,6 +236,7 @@ OpenTelemetry.meter_provider.add_view(
   unit:          'ms',         # matches instruments with this unit
   meter_name:    'my_meter',   # matches instruments from this meter
   meter_version: '1.0',        # matches instruments from this meter version
+  meter_schema_url: 'https://opentelemetry.io/schemas/1.45.0', # matches instruments from this meter schema URL
   attribute_keys: ['env', 'region'],  # allow-list of attribute keys to retain; may also be
                                       #   { included: [...], excluded: [...] }
   aggregation_cardinality_limit: 1000 # max data points emitted per collection

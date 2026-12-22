@@ -14,9 +14,10 @@ module OpenTelemetry
       # @param [optional String] version Instrumentation scope version
       # @param [optional Hash{String => String, Numeric, Boolean, Array<String, Numeric, Boolean>}] attributes
       #   Instrumentation scope attributes
+      # @param [optional String] schema_url Instrumentation scope schema URL
       #
       # @return [Meter]
-      def meter(name, version: nil, attributes: nil)
+      def meter(name, version: nil, attributes: nil, schema_url: nil)
         @meter ||= Meter.new
       end
     end

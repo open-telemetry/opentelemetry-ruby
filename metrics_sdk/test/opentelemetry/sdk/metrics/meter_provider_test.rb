@@ -76,6 +76,20 @@ describe OpenTelemetry::SDK::Metrics::MeterProvider do
 
       _(meter_a).must_equal(meter_b)
     end
+
+    it 'returns different meters for different schema_urls' do
+      meter_a = OpenTelemetry.meter_provider.meter('test', schema_url: 'https://opentelemetry.io/schemas/1.44.0')
+      meter_b = OpenTelemetry.meter_provider.meter('test', schema_url: 'https://opentelemetry.io/schemas/1.45.0')
+
+      _(meter_a).wont_equal(meter_b)
+    end
+
+    it 'treats empty schema_url the same as no schema_url' do
+      meter_a = OpenTelemetry.meter_provider.meter('test')
+      meter_b = OpenTelemetry.meter_provider.meter('test', schema_url: '')
+
+      _(meter_a).must_equal(meter_b)
+    end
   end
 
   describe '#shutdown' do
