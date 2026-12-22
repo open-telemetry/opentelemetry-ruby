@@ -1,5 +1,9 @@
 # Release History: opentelemetry-exporter-otlp-metrics
 
+### v0.15.2 / 2026-12-22
+
+* FIXED: Exporter/reader should stop exporting after it shutdown (#2428)
+
 ### v0.15.1 / 2026-12-01
 
 * FIXED: Declare required SDK and OTLP common versions (#2487)

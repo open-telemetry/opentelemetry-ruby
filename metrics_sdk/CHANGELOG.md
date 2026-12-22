@@ -1,5 +1,10 @@
 # Release History: opentelemetry-metrics-sdk
 
+### v0.24.1 / 2026-12-22
+
+* FIXED: Record asynchronous Sum observations as absolute values (#2492)
+* FIXED: Exporter/reader should stop exporting after it shutdown (#2428)
+
 ### v0.24.0 / 2026-12-15
 
 * BREAKING CHANGE: Metric_reader return collection result (#2430)
