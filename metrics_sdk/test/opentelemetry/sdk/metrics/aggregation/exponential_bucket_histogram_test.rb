@@ -28,6 +28,42 @@ describe OpenTelemetry::SDK::Metrics::Aggregation::ExponentialBucketHistogram do
   let(:cardinality_limit) { 2000 }
 
   describe '#initialize' do
+    it 'defaults to the cumulative aggregation temporality' do
+      exp = OpenTelemetry::SDK::Metrics::Aggregation::ExponentialBucketHistogram.new
+      _(exp.aggregation_temporality).must_equal :cumulative
+    end
+
+    it 'sets parameters from the environment to cumulative' do
+      exp = OpenTelemetry::TestHelpers.with_env('OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE' => 'cumulative') do
+        OpenTelemetry::SDK::Metrics::Aggregation::ExponentialBucketHistogram.new
+      end
+      _(exp.aggregation_temporality).must_equal :cumulative
+    end
+
+    it 'sets parameters from the environment to delta' do
+      exp = OpenTelemetry::TestHelpers.with_env('OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE' => 'delta') do
+        OpenTelemetry::SDK::Metrics::Aggregation::ExponentialBucketHistogram.new
+      end
+      _(exp.aggregation_temporality).must_equal :delta
+    end
+
+    it 'falls back to cumulative for an unrecognized environment value' do
+      exp = OpenTelemetry::TestHelpers.with_env('OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE' => 'potato') do
+        OpenTelemetry::SDK::Metrics::Aggregation::ExponentialBucketHistogram.new
+      end
+      _(exp.aggregation_temporality).must_equal :cumulative
+    end
+
+    it 'falls back to cumulative for an invalid aggregation_temporality parameter' do
+      exp = OpenTelemetry::SDK::Metrics::Aggregation::ExponentialBucketHistogram.new(aggregation_temporality: 'pickles')
+      _(exp.aggregation_temporality).must_equal :cumulative
+    end
+
+    it 'accepts a delta aggregation_temporality parameter' do
+      exp = OpenTelemetry::SDK::Metrics::Aggregation::ExponentialBucketHistogram.new(aggregation_temporality: 'delta')
+      _(exp.aggregation_temporality).must_equal :delta
+    end
+
     it 'sizes the default exemplar reservoir to the number of buckets up to 20' do
       [[4, 4], [20, 20], [32, 20]].each do |max_size, expected_size|
         histogram = OpenTelemetry::SDK::Metrics::Aggregation::ExponentialBucketHistogram.new(max_size: max_size)
