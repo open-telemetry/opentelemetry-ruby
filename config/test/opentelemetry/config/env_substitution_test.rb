@@ -125,12 +125,12 @@ describe OpenTelemetry::Config do
       end
     end
 
-    it 'returns nil when a substitution reference is invalid' do
+    it 'raises when a substitution reference is invalid' do
       with_config(<<~YAML) do |path|
         file_format: "1.0"
         disabled: ${OTEL_TEST_SDK_DISABLED:?error}
       YAML
-        _(OpenTelemetry::Config.parse(path)).must_be_nil
+        _ { OpenTelemetry::Config.parse(path) }.must_raise OpenTelemetry::Config::EnvSubstitution::Error
       end
     end
   end

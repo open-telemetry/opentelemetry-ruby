@@ -74,7 +74,7 @@ describe OpenTelemetry::Config do
         end
       end
 
-      it 'silently skips unknown names and still applies the valid propagators' do
+      it 'raises for an unknown name' do
         with_config(<<~YAML) do |path|
           file_format: "1.0"
           #{TRACER_PROVIDER_YAML}
@@ -83,13 +83,8 @@ describe OpenTelemetry::Config do
               - tracecontext:
               - nonexistent_xyz:
         YAML
-          sdk = OpenTelemetry::Config.configure_from_file(path)
-          OpenTelemetry.tracer_provider = sdk.tracer_provider
-          OpenTelemetry.propagation = sdk.propagator if sdk.propagator
-
-          propagation = OpenTelemetry.propagation
-          _(propagation).must_be_instance_of OpenTelemetry::Trace::Propagation::TraceContext::TextMapPropagator
-          _(propagation.fields).must_include 'traceparent'
+          error = _ { OpenTelemetry::Config.create(OpenTelemetry::Config.parse(path)) }.must_raise ArgumentError
+          _(error.message).must_equal "unknown text map propagator 'nonexistent_xyz'; no provider is registered"
         end
       end
 
@@ -152,20 +147,15 @@ describe OpenTelemetry::Config do
         end
       end
 
-      it 'silently skips unknown entries and still applies the valid propagators' do
+      it 'raises for an unknown entry' do
         with_config(<<~YAML) do |path|
           file_format: "1.0"
           #{TRACER_PROVIDER_YAML}
           propagator:
             composite_list: "tracecontext,totally_unknown_propagator"
         YAML
-          sdk = OpenTelemetry::Config.configure_from_file(path)
-          OpenTelemetry.tracer_provider = sdk.tracer_provider
-          OpenTelemetry.propagation = sdk.propagator if sdk.propagator
-
-          propagation = OpenTelemetry.propagation
-          _(propagation).must_be_instance_of OpenTelemetry::Trace::Propagation::TraceContext::TextMapPropagator
-          _(propagation.fields).must_include 'traceparent'
+          error = _ { OpenTelemetry::Config.create(OpenTelemetry::Config.parse(path)) }.must_raise ArgumentError
+          _(error.message).must_equal "unknown text map propagator 'totally_unknown_propagator'; no provider is registered"
         end
       end
     end
@@ -201,7 +191,7 @@ describe OpenTelemetry::Config do
 
     describe 'optional gem propagators' do
       %w[b3 b3multi jaeger ottrace google_cloud_trace_context].each do |name|
-        it "does not raise and keeps tracecontext when #{name} is requested" do
+        it "raises when #{name} is requested and its gem is not loaded" do
           with_config(<<~YAML) do |path|
             file_format: "1.0"
             #{TRACER_PROVIDER_YAML}
@@ -210,11 +200,8 @@ describe OpenTelemetry::Config do
                 - #{name}:
                 - tracecontext:
           YAML
-            sdk = OpenTelemetry::Config.configure_from_file(path)
-            OpenTelemetry.tracer_provider = sdk.tracer_provider
-            OpenTelemetry.propagation = sdk.propagator if sdk.propagator
-
-            _(OpenTelemetry.propagation.fields).must_include 'traceparent'
+            error = _ { OpenTelemetry::Config.create(OpenTelemetry::Config.parse(path)) }.must_raise ArgumentError
+            _(error.message).must_match(/is not available; is the gem installed\?/)
           end
         end
       end

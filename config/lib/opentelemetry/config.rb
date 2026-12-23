@@ -6,6 +6,11 @@
 require 'date'
 require 'yaml'
 
+require 'opentelemetry-config-api'
+
+require_relative 'config/component_provider'
+require_relative 'config/component_registry'
+require_relative 'config/components'
 require_relative 'config/defaults'
 require_relative 'config/env_substitution'
 require_relative 'config/logs'
@@ -28,48 +33,49 @@ module OpenTelemetry
       # Parses the file referenced by +OTEL_CONFIG_FILE+, creates the components
       # it describes, and installs them as the global OpenTelemetry state.
       #
-      # @return [RubySDK] the installed SDK handle
+      # @return [RubySDK] the installed SDK handle, or {NOOP_SDK} when
+      #   configuration fails
       def configure
-        install(create(parse(ENV.fetch(ENV_CONFIG_FILE, nil))))
+        configure_from_file(ENV.fetch(ENV_CONFIG_FILE, nil))
       end
 
       # Same as {configure}, but reads the configuration from an explicit path.
+      # Errors are reported to +OpenTelemetry.handle_error+ and leave the global
+      # state untouched.
       #
       # @param path [String] path to a declarative configuration YAML file
-      # @return [RubySDK] the installed SDK handle
+      # @return [RubySDK] the installed SDK handle, or {NOOP_SDK} when
+      #   configuration fails
       def configure_from_file(path)
         install(create(parse(path)))
+      rescue StandardError => e
+        OpenTelemetry.handle_error(exception: e, message: 'Failed to configure OpenTelemetry from the configuration file')
+        NOOP_SDK
       end
 
       # Parses a declarative configuration file into the configuration model.
       #
       # @param path [String, nil] path to a declarative configuration YAML file
-      # @return [Model::OpenTelemetryConfiguration, nil] nil when the file is
-      #   unset, missing, or invalid
+      # @raise [SystemCallError] if the file can't be read
+      # @raise [Psych::Exception] if the YAML is invalid
+      # @raise [EnvSubstitution::Error] if a substitution reference is invalid
+      # @return [Model::OpenTelemetryConfiguration, nil] nil when no path is given
       def parse(path)
         if path.to_s.empty?
           OpenTelemetry.logger.info('No OTEL_CONFIG_FILE defined.')
           return nil
         end
 
-        content = File.read(path)
-        OpenTelemetry::Config::Model::OpenTelemetryConfiguration.from_hash(EnvSubstitution.load(content))
-      rescue Errno::ENOENT => e
-        OpenTelemetry.logger.error("Config file not found: #{e.message}")
-        nil
-      rescue Psych::SyntaxError => e
-        OpenTelemetry.logger.error("YAML parse error: #{e.message}")
-        nil
-      rescue EnvSubstitution::Error => e
-        OpenTelemetry.logger.error("Config file substitution error: #{e.message}")
-        nil
+        OpenTelemetry::Config::Model::OpenTelemetryConfiguration.from_hash(EnvSubstitution.load(File.read(path)))
       end
 
       # Creates the components described by a configuration model without
       # modifying global OpenTelemetry state.
       #
       # @param config [Model::OpenTelemetryConfiguration, nil]
-      # @return [RubySDK] {NOOP_SDK} when the configuration is absent, invalid,
+      # @raise [StandardError] if a component can't be created. Providers
+      #   created before the failure are shut down.
+      # @return [RubySDK] {NOOP_SDK} when the configuration is absent,
       #   disabled, or opentelemetry-sdk isn't loaded
       def create(config)
         return NOOP_SDK if config.nil?
@@ -101,6 +107,9 @@ module OpenTelemetry
           propagator: propagators,
           resource: resource
         )
+      rescue StandardError
+        [tracer_provider, logger_provider].each { |provider| provider.shutdown if provider.respond_to?(:shutdown) }
+        raise
       end
 
       # Assigns the components of a RubySDK to the global OpenTelemetry state.
