@@ -97,6 +97,25 @@ describe OpenTelemetry::Exporter::OTLP::Common do
 
       _(emsr.resource_metrics[0].scope_metrics[0].scope.attributes).must_be_empty
     end
+
+    it 'sets schema_url on scope_metrics when the instrumentation scope declares one' do
+      schema_url = 'https://opentelemetry.io/schemas/1.45.0'
+      scope = OpenTelemetry::SDK::InstrumentationScope.new('scope', '1.0.0', nil, schema_url)
+      metrics_data = create_metrics_data(instrumentation_scope: scope)
+
+      emsr = OpenTelemetry::Exporter::OTLP::Common.as_emsr([metrics_data])
+
+      _(emsr.resource_metrics[0].scope_metrics[0].schema_url).must_equal(schema_url)
+    end
+
+    it 'encodes an empty string schema_url when the instrumentation scope predates schema_url support' do
+      legacy_scope = Struct.new(:name, :version).new('scope', '1.0.0')
+      metrics_data = create_metrics_data(instrumentation_scope: legacy_scope)
+
+      emsr = OpenTelemetry::Exporter::OTLP::Common.as_emsr([metrics_data])
+
+      _(emsr.resource_metrics[0].scope_metrics[0].schema_url).must_equal('')
+    end
   end
 
   describe '#as_encoded_etsr' do

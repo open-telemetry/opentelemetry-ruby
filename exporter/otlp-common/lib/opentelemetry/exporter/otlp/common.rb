@@ -107,6 +107,7 @@ module OpenTelemetry
                                                  .map do |instrumentation_scope, metrics|
                                                    Opentelemetry::Proto::Metrics::V1::ScopeMetrics.new(
                                                      scope: as_otlp_instrumentation_scope(instrumentation_scope),
+                                                     schema_url: (instrumentation_scope.schema_url if instrumentation_scope.respond_to?(:schema_url)) || '',
                                                      metrics: metrics.map { |sd| as_otlp_metrics(sd) }
                                                    )
                                                  end

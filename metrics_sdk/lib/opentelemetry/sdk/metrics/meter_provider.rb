@@ -19,7 +19,7 @@ module OpenTelemetry
 
         private_constant :READER_OWNERS, :READER_OWNERS_MUTEX, :READER_OWNERSHIP_ERROR
 
-        Key = Struct.new(:name, :version, :attributes)
+        Key = Struct.new(:name, :version, :attributes, :schema_url)
         private_constant(:Key)
 
         attr_reader :resource, :metric_readers, :registered_views, :exemplar_filter
@@ -40,18 +40,20 @@ module OpenTelemetry
         # @param [optional String] version Instrumentation scope version
         # @param [optional Hash{String => String, Numeric, Boolean, Array<String, Numeric, Boolean>}] attributes
         #   Instrumentation scope attributes
+        # @param [optional String] schema_url Instrumentation scope schema URL
         #
         # @return [Meter]
-        def meter(name, version: nil, attributes: nil)
+        def meter(name, version: nil, attributes: nil, schema_url: nil)
           version ||= ''
           attributes = attributes&.dup&.freeze || EMPTY_ATTRIBUTES
+          schema_url = schema_url&.dup&.freeze || ''
 
           if @stopped
             OpenTelemetry.logger.warn 'calling MeterProvider#meter after shutdown, a noop meter will be returned.'
             OpenTelemetry::Metrics::Meter.new
           else
             OpenTelemetry.logger.warn "Invalid meter name provided: #{name.nil? ? 'nil' : 'empty'} value" if name.to_s.empty?
-            @mutex.synchronize { @meter_registry[Key.new(name, version, attributes)] ||= Meter.new(name, version, self, attributes: attributes) }
+            @mutex.synchronize { @meter_registry[Key.new(name, version, attributes, schema_url)] ||= Meter.new(name, version, self, attributes: attributes, schema_url: schema_url) }
           end
         end
 
@@ -208,6 +210,7 @@ module OpenTelemetry
         #     unit: A String matching an instrumentation unit, e.g. 'smidgen'
         #     meter_name: A String matching a meter name, e.g. meter_provider.meter('sample_meter_name', version: '1.2.0'), would be 'sample_meter_name'
         #     meter_version: A String matching a meter version, e.g. meter_provider.meter('sample_meter_name', version: '1.2.0'), would be '1.2.0'
+        #     meter_schema_url: A String matching a meter schema URL, e.g. meter_provider.meter('sample_meter_name', schema_url: 'https://opentelemetry.io/schemas/1.45.0'), would be 'https://opentelemetry.io/schemas/1.45.0'
         #     attribute_keys: The measurement attribute keys to keep in the metric stream. Accepts either
         #       an Array of keys to keep, e.g. ['http.method'], or a Hash of an allow-list and an
         #       exclude-list, e.g. { included: ['http.method'], excluded: ['http.url'] }. Attributes whose
@@ -219,7 +222,6 @@ module OpenTelemetry
         # @return [nil] returns nil
         #
         def add_view(name, **)
-          # TODO: add schema_url as part of options
           @mutex.synchronize do
             if @stopped
               OpenTelemetry.logger.warn('calling MetricProvider#add_view after shutdown.')

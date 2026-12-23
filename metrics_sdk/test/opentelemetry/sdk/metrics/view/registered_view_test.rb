@@ -448,7 +448,7 @@ describe OpenTelemetry::SDK::Metrics::View::RegisteredView do
   describe '#registered_view select instrument' do
     let(:registered_view) { OpenTelemetry::SDK::Metrics::View::RegisteredView.new(nil, aggregation: ::OpenTelemetry::SDK::Metrics::Aggregation::LastValue.new) }
     let(:instrumentation_scope) do
-      OpenTelemetry::SDK::InstrumentationScope.new('test_scope', '1.0.1')
+      OpenTelemetry::SDK::InstrumentationScope.new('test_scope', '1.0.1', {}, 'https://opentelemetry.io/schemas/1.45.0')
     end
 
     let(:metric_stream) do
@@ -474,6 +474,11 @@ describe OpenTelemetry::SDK::Metrics::View::RegisteredView do
     it 'registered view with matching meter_name' do
       registered_view.instance_variable_set(:@options, { meter_name: 'test_scope' })
       _(registered_view.match_instrument?(metric_stream)).must_equal true
+    end
+
+    it 'registered view with unmatching meter_schema_url does not match' do
+      registered_view.instance_variable_set(:@options, { meter_schema_url: 'https://opentelemetry.io/schemas/1.44.0' })
+      _(registered_view.match_instrument?(metric_stream)).must_equal false
     end
 
     it 'do not registered view with unmatching name and matching type' do

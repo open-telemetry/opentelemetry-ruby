@@ -25,13 +25,14 @@ module OpenTelemetry
         # @param [String] version Instrumentation scope version
         # @param [optional Hash{String => String, Numeric, Boolean, Array<String, Numeric, Boolean>}] attributes
         #   Instrumentation scope attributes
+        # @param [optional String] schema_url Instrumentation scope schema URL
         #
         # @return [Meter]
-        def initialize(name, version, meter_provider, attributes: nil)
+        def initialize(name, version, meter_provider, attributes: nil, schema_url: nil)
           @mutex = Mutex.new
           # Every built instrument, including conflicting duplicates, keyed by downcased name.
           @instrument_descriptors = {}
-          @instrumentation_scope = InstrumentationScope.new(name, version, attributes || {}.freeze)
+          @instrumentation_scope = InstrumentationScope.new(name, version, attributes || {}.freeze, schema_url || '')
           @meter_provider = meter_provider
         end
 
