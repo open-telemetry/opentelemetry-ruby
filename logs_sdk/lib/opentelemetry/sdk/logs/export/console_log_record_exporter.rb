@@ -16,6 +16,7 @@ module OpenTelemetry
             @stopped = false
           end
 
+          # Exports the supplied log records to standard output.
           def export(log_records, timeout: nil)
             return FAILURE if @stopped
 
@@ -24,10 +25,12 @@ module OpenTelemetry
             SUCCESS
           end
 
+          # Flushes any buffered log records.
           def force_flush(timeout: nil)
             SUCCESS
           end
 
+          # Shuts down the exporter.
           def shutdown(timeout: nil)
             @stopped = true
             SUCCESS

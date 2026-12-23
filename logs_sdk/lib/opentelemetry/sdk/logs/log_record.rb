@@ -7,8 +7,36 @@
 module OpenTelemetry
   module SDK
     module Logs
+      # Emits a warning once when attributes are discarded from a log record.
+      module AttributeDiscardLogger
+        private
+
+        def log_attribute_discard(message)
+          return if @attribute_discard_logged
+
+          @attribute_discard_logged = true
+          OpenTelemetry.logger.warn(message)
+        end
+      end
+
+      private_constant :AttributeDiscardLogger
+
+      # Converts timestamps to the integer nanosecond representation used by OTLP.
+      module TimestampConverter
+        private
+
+        def to_integer_nanoseconds(timestamp)
+          (timestamp.to_r * (10**9)).to_i if timestamp.is_a?(Time)
+        end
+      end
+
+      private_constant :TimestampConverter
+
       # Implementation of OpenTelemetry::Logs::LogRecord that records log events.
       class LogRecord < OpenTelemetry::Logs::LogRecord
+        include AttributeDiscardLogger
+        include TimestampConverter
+
         EMPTY_ATTRIBUTES = {}.freeze
 
         private_constant :EMPTY_ATTRIBUTES
@@ -91,6 +119,7 @@ module OpenTelemetry
           @instrumentation_scope = instrumentation_scope
           @log_record_limits = log_record_limits || LogRecordLimits::DEFAULT
           @dropped_attributes_count = 0
+          @attribute_discard_logged = false
           self.attributes = attributes
         end
 
@@ -104,6 +133,7 @@ module OpenTelemetry
           trim_attributes(@attributes = new_attributes&.to_h) # We need a mutable copy of attributes
         end
 
+        # Converts this log record into its data representation.
         def to_log_record_data
           LogRecordData.new(
             to_integer_nanoseconds(@timestamp),
@@ -124,10 +154,6 @@ module OpenTelemetry
 
         private
 
-        def to_integer_nanoseconds(timestamp)
-          (timestamp.to_r * (10**9)).to_i if timestamp.is_a?(Time)
-        end
-
         def trim_attributes(attrs)
           return if attrs.nil?
 
@@ -147,6 +173,7 @@ module OpenTelemetry
 
           excess.times { attrs.shift }
           @dropped_attributes_count += excess
+          log_attribute_discard("Log record attribute count limit exceeded; dropping #{excess} attribute(s).")
         end
 
         def validate_attributes(attrs)
@@ -154,13 +181,13 @@ module OpenTelemetry
           # Future refactor opportunity: https://github.com/open-telemetry/opentelemetry-ruby/issues/1739
           attrs.keep_if do |k, v|
             if !Internal.valid_key?(k)
-              OpenTelemetry.handle_error(message: "Invalid log record attribute key type #{k.class} for " \
-                                                  "key #{k.inspect} on record: '#{body}'. Attribute keys must be Strings. Dropping attribute.")
-              return false
+              log_attribute_discard("Invalid log record attribute key type #{k.class} for " \
+                                    "key #{k.inspect}. Attribute keys must be Strings. Dropping attribute.")
+              next false
             elsif !Internal.valid_value?(v)
-              OpenTelemetry.handle_error(message: "Invalid log record attribute value type #{v.class} for key '#{k}' " \
-                                                  "on record: '#{body}'. Dropping attribute.")
-              return false
+              log_attribute_discard("Invalid log record attribute value type #{v.class} for key '#{k}'. " \
+                                    'Dropping attribute.')
+              next false
             end
 
             true

@@ -890,7 +890,9 @@ describe OpenTelemetry::Exporter::OTLP::Logs::LogsExporter do
       )
 
       assert_requested(:post, 'http://localhost:4318/v1/logs') do |req|
-        Zlib.gunzip(req.body) == encoded_etsr
+        actual_request = Opentelemetry::Proto::Collector::Logs::V1::ExportLogsServiceRequest.decode(Zlib.gunzip(req.body))
+        expected_request = Opentelemetry::Proto::Collector::Logs::V1::ExportLogsServiceRequest.decode(encoded_etsr)
+        actual_request.to_h == expected_request.to_h
       end
     end
   end
