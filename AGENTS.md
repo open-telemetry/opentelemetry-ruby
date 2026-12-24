@@ -60,7 +60,7 @@ their own `Gemfile`, `Rakefile`, `CHANGELOG.md`, `README.md`, and `test/`.
 - `metrics_api/`, `metrics_sdk/` — metrics API and SDK
 - `test_helpers/` — `opentelemetry-test-helpers` shared test support
 - `exporter/` — exporters (`otlp`, `otlp-common`, `otlp-grpc`, `otlp-http`,
-  `otlp-logs`, `otlp-metrics`, `zipkin`, `jaeger`)
+  `otlp-logs`, `otlp-metrics`, `zipkin`)
 - `propagator/` — context propagators (`b3`, `jaeger`)
 - `examples/` — runnable examples
 - `.github/workflows/` — CI and release automation

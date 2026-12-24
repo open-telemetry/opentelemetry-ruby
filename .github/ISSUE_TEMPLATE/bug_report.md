@@ -39,7 +39,6 @@ gemfile(true) do
 
   gem 'opentelemetry-api'
   gem 'opentelemetry-sdk'
-  # gem 'opentelemetry-exporter-jaeger'
   # gem 'opentelemetry-exporter-otlp'
   # gem 'opentelemetry-exporter-zipkin'
 end
@@ -50,10 +49,6 @@ require 'opentelemetry-sdk'
 span_processor = OpenTelemetry::SDK::Trace::Export::SimpleSpanProcessor.new(
   OpenTelemetry::SDK::Trace::Export::ConsoleSpanExporter.new
 )
-
-# require 'opentelemetry/exporter/jaeger'
-# exporter = OpenTelemetry::Exporter::Jaeger::AgentExporter.new(max_packet_size: 9 * 1024)
-# span_processor = OpenTelemetry::SDK::Trace::Export::BatchSpanProcessor.new(exporter)
 
 # require 'opentelemetry/shopify/exporters/otlp'
 # exporter = OpenTelemetry::Exporter::OTLP::Exporter.new
