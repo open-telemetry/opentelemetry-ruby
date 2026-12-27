@@ -8,6 +8,8 @@ module OpenTelemetry
   module Metrics
     module Instrument
       # No-op implementation of Counter.
+      #
+      # Implementations must make all methods safe for concurrent use.
       class Counter
         # Increment the Counter by a fixed amount.
         #

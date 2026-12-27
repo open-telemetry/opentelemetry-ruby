@@ -10,6 +10,9 @@ module OpenTelemetry
       module Instrument
         # {SynchronousInstrument} contains the common functionality shared across
         # the synchronous instruments SDK instruments.
+        #
+        # Recording measurements is safe for concurrent use. Measurements are
+        # serialized per metric stream.
         class SynchronousInstrument
           attr_reader :exemplar_reservoir
 

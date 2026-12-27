@@ -10,6 +10,9 @@ module OpenTelemetry
       module Instrument
         # {AsynchronousInstrument} contains the common functionality shared across
         # the asynchronous instruments SDK instruments.
+        #
+        # Collection is safe for concurrent use: callbacks are invoked one at a
+        # time per metric stream, each on a separate thread.
         class AsynchronousInstrument
           NOOP_EXEMPLAR_RESERVOIR = Exemplar::NoopExemplarReservoir.new
 

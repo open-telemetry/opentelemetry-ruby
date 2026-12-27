@@ -56,6 +56,10 @@ histogram.record(123, attributes: {'foo' => 'bar'})
 
 For additional examples, see the [examples on github][examples-github].
 
+## Concurrency
+
+Implementations of `MeterProvider`, `Meter` and every instrument must make all methods safe for concurrent use by default, so callers do not need external synchronization when using them from multiple threads.
+
 ## Upgrading to 0.9.0
 
 The Metrics API is experimental. To keep it off the public `OpenTelemetry` module until it stabilizes, `opentelemetry-metrics-api` 0.9.0 no longer defines `OpenTelemetry.meter_provider` or `OpenTelemetry.meter_provider=`. `opentelemetry-metrics-sdk` 0.20.0 and later define both when required.

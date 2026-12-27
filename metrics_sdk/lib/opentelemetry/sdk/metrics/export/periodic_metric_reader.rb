@@ -9,6 +9,10 @@ module OpenTelemetry
     module Metrics
       module Export
         # PeriodicMetricReader provides a minimal example implementation.
+        #
+        # {#collect}, {#force_flush} and {#shutdown} are safe for concurrent use.
+        # Calls to the exporter's export are serialized, so the exporter does not
+        # need to handle concurrent export calls.
         class PeriodicMetricReader < MetricReader # rubocop:disable Metrics/ClassLength
           # Returns a new instance of the {PeriodicMetricReader}.
           #
