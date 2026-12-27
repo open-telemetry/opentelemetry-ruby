@@ -26,6 +26,17 @@ module OpenTelemetry
             meter_provider.register_synchronous_instrument(self)
           end
 
+          # Returns whether this instrument is enabled for recording measurements.
+          #
+          # Returns false when every resulting metric stream uses the Drop aggregation,
+          # otherwise true. Reflects Views registered after the instrument was created.
+          #
+          # @return [Boolean]
+          def enabled?
+            streams = @metric_streams
+            streams.empty? || streams.any? { |ms| !ms.drop? }
+          end
+
           # @api private
           def register_with_new_metric_store(metric_store, aggregation: nil, default_aggregation: nil)
             ms = OpenTelemetry::SDK::Metrics::State::MetricStream.new(
