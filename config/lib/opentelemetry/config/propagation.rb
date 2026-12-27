@@ -16,7 +16,10 @@ module OpenTelemetry
         propagators = extract_propagator_names(propagator_cfg)
         return if propagators.empty?
 
-        composite_propagators = propagators.filter_map { |name| resolve_propagator(name) }
+        plugin_properties = Array(propagator_cfg.composite).compact.reduce({}) do |props, entry|
+          props.merge(entry.additional_properties || {})
+        end
+        composite_propagators = propagators.filter_map { |name| propagator_for(name, plugin_properties[name]) }
         return if composite_propagators.empty?
 
         OpenTelemetry::Context::Propagation::CompositeTextMapPropagator.compose_propagators(composite_propagators)
@@ -39,6 +42,13 @@ module OpenTelemetry
         end
         propagators += cfg.composite_list.split(',').map(&:strip) if cfg.composite_list.is_a?(String)
         propagators.uniq
+      end
+
+      # Returns the propagator registered as +name+, or a built-in propagator.
+      def propagator_for(name, properties)
+        return resolve_propagator(name) unless ComponentRegistry.lookup(TextMapPropagatorProvider, name)
+
+        ComponentRegistry.create(TextMapPropagatorProvider, name, properties)
       end
 
       # Returns a propagator instance for the given name, or nil with a warning.

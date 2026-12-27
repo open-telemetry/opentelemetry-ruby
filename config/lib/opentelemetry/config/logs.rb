@@ -34,14 +34,18 @@ module OpenTelemetry
         lp
       end
 
-      # Builds a log record processor (simple or batch) from config.
+      # Builds a log record processor (simple, batch, or a registered provider's) from config.
       def build_log_record_processor(proc_cfg)
-        raise ArgumentError, 'must not specify multiple log record processor types' if proc_cfg.batch && proc_cfg.simple
+        plugins = proc_cfg.additional_properties || {}
+        configured = [proc_cfg.batch, proc_cfg.simple].count(&:itself) + plugins.size
+        raise ArgumentError, 'must not specify multiple log record processor types' if configured > 1
 
         if proc_cfg.batch
           build_batch_log_record_processor(proc_cfg.batch)
         elsif proc_cfg.simple
           build_simple_log_record_processor(proc_cfg.simple)
+        elsif plugins.any?
+          ComponentRegistry.create(LogRecordProcessorProvider, *plugins.first)
         else
           raise ArgumentError, 'unsupported log record processor type, must be one of simple or batch'
         end
@@ -65,27 +69,24 @@ module OpenTelemetry
         OpenTelemetry::SDK::Logs::Export::SimpleLogRecordProcessor.new(build_log_record_exporter(cfg.exporter))
       end
 
-      # Builds a log record exporter from config; supports console and otlp_http.
+      # Builds a log record exporter from config; supports console, otlp_http,
+      # and registered providers.
       def build_log_record_exporter(exp_cfg)
         raise ArgumentError, 'no exporter config' unless exp_cfg
 
-        configured = 0
-        exporter   = nil
+        plugins = exp_cfg.additional_properties || {}
+        configured = [exp_cfg.console, exp_cfg.otlp_http].count(&:itself) + plugins.size
+        raise ArgumentError, 'must not specify multiple exporters' if configured > 1
 
         if exp_cfg.console
-          configured += 1
-          exporter = OpenTelemetry::SDK::Logs::Export::ConsoleLogRecordExporter.new
+          OpenTelemetry::SDK::Logs::Export::ConsoleLogRecordExporter.new
+        elsif exp_cfg.otlp_http
+          build_otlp_http_log_record_exporter(exp_cfg.otlp_http)
+        elsif plugins.any?
+          ComponentRegistry.create(LogRecordExporterProvider, *plugins.first)
+        else
+          raise ArgumentError, 'no valid log record exporter'
         end
-
-        if exp_cfg.otlp_http
-          configured += 1
-          exporter = build_otlp_http_log_record_exporter(exp_cfg.otlp_http)
-        end
-
-        raise ArgumentError, 'must not specify multiple exporters' if configured > 1
-        raise ArgumentError, 'no valid log record exporter'        if exporter.nil?
-
-        exporter
       end
 
       # Builds an OTLP HTTP log record exporter from the given endpoint, headers, and TLS config.
