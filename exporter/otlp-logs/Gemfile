@@ -15,7 +15,7 @@ group :test, :development do
   gem 'minitest-mock', '~> 5.27.0'
   gem 'rake', '~> 13.4.0'
   gem 'rubocop', '~> 1.93.0'
-  gem 'rubocop-minitest', '~> 0.41.0'
+  gem 'rubocop-minitest', '~> 0.42.0'
   gem 'rubocop-performance', '~> 1.27.0'
   gem 'rubocop-rake', '~> 0.7.1'
   gem 'rubocop-rspec', '~> 3.11.0'
