@@ -34,7 +34,7 @@ jobs:
       - name: Install Ruby
         uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         with:
-          ruby-version: "4.0.10"
+          ruby-version: "4.1.0"
           bundler-cache: true
       - name: Create otelbot app token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
