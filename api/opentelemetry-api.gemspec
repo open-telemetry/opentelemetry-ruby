@@ -24,7 +24,9 @@ Gem::Specification.new do |spec|
                ['LICENSE', '.yardopts']
   spec.require_paths = ['lib']
   spec.required_ruby_version = '>= 3.3'
+
   spec.add_dependency 'logger'
+  spec.add_dependency 'uri', '>= 0.12.0'
 
   spec.add_development_dependency 'concurrent-ruby', '~> 1.3'
 

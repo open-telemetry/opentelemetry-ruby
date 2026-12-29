@@ -29,6 +29,7 @@ Gem::Specification.new do |spec|
   spec.add_dependency 'opentelemetry-common', '~> 0.20'
   spec.add_dependency 'opentelemetry-exporter-otlp-common', '~> 0.3'
   spec.add_dependency 'opentelemetry-sdk', '~> 1.10'
+  spec.add_dependency 'uri', '>= 0.12.0'
 
   if spec.respond_to?(:metadata)
     spec.metadata['changelog_uri'] = "https://rubydoc.info/gems/#{spec.name}/#{spec.version}/file/CHANGELOG.md"
