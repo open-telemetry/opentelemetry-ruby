@@ -18,16 +18,22 @@ module OpenTelemetry
           # @param [Integer] export_timeout_millis the maximum export timeout.
           #   Defaults to the value of the OTEL_METRIC_EXPORT_TIMEOUT environment
           #   variable, if set, or 30_000.
+          # @param [optional Integer] max_export_batch_size the maximum number of
+          #   metric data points provided to a single export. When nil, collected
+          #   metrics are exported in a single batch.
           # @param [MetricReader] exporter the (duck type) MetricReader to where the
           #   recorded metrics are pushed after certain interval.
           #
           # @return a new instance of the {PeriodicMetricReader}.
           def initialize(export_interval_millis: Float(ENV.fetch('OTEL_METRIC_EXPORT_INTERVAL', 60_000)),
                          export_timeout_millis: Float(ENV.fetch('OTEL_METRIC_EXPORT_TIMEOUT', 30_000)),
+                         max_export_batch_size: nil,
                          exporter: nil,
                          aggregation_cardinality_limit: nil,
                          metric_producers: [],
                          metric_filter: nil)
+            raise ArgumentError, 'max_export_batch_size must be a positive Integer' unless max_export_batch_size.nil? || (max_export_batch_size.is_a?(Integer) && max_export_batch_size.positive?)
+
             # The exporter knows what the destination prefers, so this reader defers to it.
             super(aggregation_cardinality_limit: aggregation_cardinality_limit,
                   default_aggregation: (exporter.default_aggregation if exporter.respond_to?(:default_aggregation)),
@@ -37,6 +43,7 @@ module OpenTelemetry
 
             @export_interval = export_interval_millis / 1000.0
             @export_timeout = export_timeout_millis / 1000.0
+            @max_export_batch_size = max_export_batch_size
             @exporter = exporter
             @thread   = nil
             @continue = false
@@ -162,10 +169,67 @@ module OpenTelemetry
               end
 
               OpenTelemetry.logger.warn 'Timed out while collecting metrics' if collection.timeout?
-              result_code = @exporter.export(collected_metrics, timeout: remaining_timeout) unless collected_metrics.empty?
-              report_result(result_code)
+              result_code = nil
+              split_batches(collected_metrics).each_with_index do |batch, index|
+                batch_timeout = index.zero? ? remaining_timeout : OpenTelemetry::Common::Utilities.maybe_timeout(timeout, start_time)
+                if batch_timeout&.zero?
+                  OpenTelemetry.handle_error(message: 'PeriodicMetricReader timed out while exporting metrics; skipped remaining batches.')
+                  result_code = worst_result(result_code, Export::TIMEOUT)
+                  break
+                end
+
+                batch_result = @exporter.export(batch, timeout: batch_timeout)
+                report_result(batch_result)
+                result_code = worst_result(result_code, batch_result)
+              end
               worst_result(collection.status, result_code)
             end
+          end
+
+          # Splits collected metrics into ordered batches of at most
+          # max_export_batch_size data points. A metric's data points may span
+          # batches, but batches are never reordered or combined.
+          def split_batches(metrics)
+            return [] if metrics.empty?
+            return [metrics] if @max_export_batch_size.nil? || total_data_points(metrics) <= @max_export_batch_size
+
+            batches = []
+            current = []
+            current_size = 0
+
+            metrics.each do |metric|
+              points = metric.data_points
+              if points.empty?
+                current << metric
+                next
+              end
+
+              offset = 0
+              while offset < points.size
+                if current_size == @max_export_batch_size
+                  batches << current
+                  current = []
+                  current_size = 0
+                end
+
+                size = [@max_export_batch_size - current_size, points.size - offset].min
+                chunk = points[offset, size]
+                current << if chunk.size == points.size
+                             metric
+                           else
+                             metric.dup.tap { |copy| copy.data_points = chunk }
+                           end
+                current_size += size
+                offset += size
+              end
+            end
+
+            batches << current unless current.empty?
+            batches
+          end
+
+          def total_data_points(metrics)
+            metrics.sum { |metric| metric.data_points.size }
           end
 
           # Returns the most severe of the given result codes (SUCCESS < FAILURE < TIMEOUT).
