@@ -74,7 +74,7 @@ module OpenTelemetry
           end
 
           # Returns a snapshot of this stream's aggregated metric data.
-          def collect(start_time, end_time)
+          def collect(start_time, end_time, data_point_start_time: nil)
             @mutex.synchronize do
               metric_data = []
 
@@ -83,13 +83,15 @@ module OpenTelemetry
 
               if @registered_views.empty?
                 metric_data << aggregate_metric_data(start_time,
-                                                     end_time)
+                                                     end_time,
+                                                     data_point_start_time: data_point_start_time)
               else
                 @registered_views.each do |view, data_points|
                   metric_data << aggregate_metric_data(start_time,
                                                        end_time,
                                                        aggregation: view.aggregation,
-                                                       data_points: data_points)
+                                                       data_points: data_points,
+                                                       data_point_start_time: data_point_start_time)
                 end
               end
 
@@ -126,7 +128,7 @@ module OpenTelemetry
           end
 
           # Builds a {MetricData} snapshot from the given aggregation and data points.
-          def aggregate_metric_data(start_time, end_time, aggregation: nil, data_points: nil)
+          def aggregate_metric_data(start_time, end_time, aggregation: nil, data_points: nil, data_point_start_time: nil)
             aggregator = aggregation || @default_aggregation
             is_monotonic = aggregator.respond_to?(:monotonic?) ? aggregator.monotonic? : nil
             aggregation_temporality = aggregator.respond_to?(:aggregation_temporality) ? aggregator.aggregation_temporality : nil
@@ -139,7 +141,7 @@ module OpenTelemetry
               @instrument_kind,
               @meter_provider.resource,
               @instrumentation_scope,
-              aggregator.collect(start_time, end_time, data_point),
+              aggregator.collect(data_point_start_time || start_time, end_time, data_point),
               aggregation_temporality,
               start_time,
               end_time,

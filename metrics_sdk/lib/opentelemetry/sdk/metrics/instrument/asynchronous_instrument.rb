@@ -27,6 +27,7 @@ module OpenTelemetry
             @attributes = {}
             @exemplar_filter = exemplar_filter || meter_provider.exemplar_filter
             @exemplar_reservoir = exemplar_reservoir
+            @creation_time = OpenTelemetry::Common::Utilities.time_in_nanoseconds
 
             init_callback(callback)
             meter_provider.register_asynchronous_instrument(self)
@@ -47,7 +48,8 @@ module OpenTelemetry
               @attributes,
               @exemplar_filter,
               @exemplar_reservoir,
-              default_aggregation: default_aggregation
+              default_aggregation: default_aggregation,
+              start_time: @creation_time
             )
             @metric_streams << ms
             metric_store.add_metric_stream(ms)
