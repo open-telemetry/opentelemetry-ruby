@@ -179,6 +179,9 @@ module OpenTelemetry
 
             @pid = pid
             spans.clear
+            @in_flight_export = nil
+            @exporting = false
+            @flushing = false
             @thread = restart_thread ? Thread.new { work } : nil
           rescue ThreadError => e
             @metrics_reporter.add_to_counter('otel.bsp.error', labels: { 'reason' => 'ThreadError' })
