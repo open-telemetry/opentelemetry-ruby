@@ -38,6 +38,36 @@ describe OpenTelemetry::SDK::Trace::Export::BatchSpanProcessor do
     def force_flush(timeout: nil); end
   end
 
+  class BlockingExporter
+    def initialize(first_result: SUCCESS)
+      @first_result = first_result
+      @started = Queue.new
+      @release = Queue.new
+      @calls = 0
+    end
+
+    attr_reader :started, :release
+
+    def export(_batch, timeout: nil)
+      @calls += 1
+      if @calls == 1
+        @started << true
+        @release.pop
+        @first_result
+      else
+        SUCCESS
+      end
+    end
+
+    def shutdown(timeout: nil)
+      SUCCESS
+    end
+
+    def force_flush(timeout: nil)
+      SUCCESS
+    end
+  end
+
   class NotAnExporter
   end
 
@@ -210,6 +240,63 @@ describe OpenTelemetry::SDK::Trace::Export::BatchSpanProcessor do
       _(test_exporter.batches.size).must_equal(0)
 
       _(bsp.instance_variable_get(:@spans).size).must_equal(2)
+    end
+
+    it 'waits for an in-flight export and reflects its result when the queue is empty' do
+      exporter = BlockingExporter.new(first_result: FAILURE)
+      bsp = BatchSpanProcessor.new(exporter,
+                                   schedule_delay: 10,
+                                   max_queue_size: 10,
+                                   max_export_batch_size: 1)
+      bsp.on_finish(TestSpan.new)
+      exporter.started.pop
+
+      result = nil
+      flush_thread = Thread.new { result = bsp.force_flush }
+      begin
+        deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 2
+        Thread.pass until flush_thread.status == 'sleep' || Process.clock_gettime(Process::CLOCK_MONOTONIC) >= deadline
+        _(flush_thread.status).must_equal('sleep')
+      ensure
+        exporter.release << true
+      end
+      flush_thread.join(2)
+      _(flush_thread.alive?).must_equal(false)
+      _(result).must_equal(FAILURE)
+    ensure
+      bsp&.shutdown(timeout: 5)
+    end
+
+    it 'returns TIMEOUT without blocking past the timeout while an export is in flight' do
+      exporter = BlockingExporter.new(first_result: SUCCESS)
+      bsp = BatchSpanProcessor.new(exporter,
+                                   schedule_delay: 10,
+                                   max_queue_size: 10,
+                                   max_export_batch_size: 1)
+      bsp.on_finish(TestSpan.new)
+      exporter.started.pop
+      bsp.on_finish(TestSpan.new)
+
+      result = nil
+      elapsed = nil
+      flush_thread = Thread.new do
+        start = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+        result = bsp.force_flush(timeout: 0.2)
+        elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - start
+      end
+
+      begin
+        finished = flush_thread.join(1)
+        _(finished).wont_be_nil
+        _(result).must_equal(TIMEOUT)
+        _(elapsed).must_be :<, 1
+        _(bsp.instance_variable_get(:@spans).size).must_equal(1)
+      ensure
+        exporter.release << true
+        flush_thread.join(2)
+      end
+    ensure
+      bsp&.shutdown(timeout: 5)
     end
   end
 
