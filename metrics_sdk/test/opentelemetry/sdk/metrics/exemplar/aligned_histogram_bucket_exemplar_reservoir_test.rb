@@ -134,4 +134,76 @@ describe OpenTelemetry::SDK::Metrics::Exemplar::AlignedHistogramBucketExemplarRe
       _(exemplars.size).must_equal 1
     end
   end
+
+  describe 'concurrency' do
+    let(:values) { [-1, 1, 6, 15, 30, 60, 90, 150] }
+
+    it 'keeps exemplars aligned to their buckets under concurrent offers' do
+      thread_count = 4
+
+      threads = Array.new(thread_count) do |thread_index|
+        Thread.new do
+          values.each_with_index do |value, bucket_index|
+            25.times do
+              reservoir.offer(
+                value: value,
+                timestamp: timestamp + (thread_index * 100) + bucket_index,
+                attributes: { 'bucket' => bucket_index, 'thread' => thread_index },
+                context: context
+              )
+            end
+          end
+        end
+      end
+      threads.each(&:join)
+
+      exemplars = reservoir.collect(attributes: {})
+      _(exemplars.size).must_equal values.size
+      exemplars.each_with_index do |exemplar, bucket_index|
+        _(exemplar).must_be_kind_of OpenTelemetry::SDK::Metrics::Exemplar::Exemplar
+        _(exemplar.value).must_equal values[bucket_index]
+        _(exemplar.filtered_attributes['bucket']).must_equal bucket_index
+        thread_index = exemplar.filtered_attributes['thread']
+        _(thread_index).must_be :>=, 0
+        _(thread_index).must_be :<, thread_count
+        _(exemplar.time_unix_nano).must_equal(timestamp + (thread_index * 100) + bucket_index)
+        _(exemplar.span_id.unpack1('H*')).must_equal '31e175128efc4018'
+        _(exemplar.trace_id.unpack1('H*')).must_equal '77cb6ccc522d310611014dd6ecbb70036a'
+      end
+    end
+
+    it 'keeps exemplars consistent when offers and collections interleave' do
+      offer_threads = Array.new(4) do |thread_index|
+        Thread.new do
+          25.times do
+            values.each_with_index do |value, bucket_index|
+              reservoir.offer(
+                value: value,
+                timestamp: timestamp + (thread_index * 100) + bucket_index,
+                attributes: { 'bucket' => bucket_index, 'thread' => thread_index },
+                context: context
+              )
+            end
+          end
+        end
+      end
+      collect_threads = Array.new(2) do
+        Thread.new do
+          50.times.flat_map { reservoir.collect(attributes: {}, aggregation_temporality: :delta) }
+        end
+      end
+
+      (offer_threads + collect_threads).each(&:join)
+      collected = collect_threads.flat_map(&:value)
+      collected.each do |exemplar|
+        _(exemplar).must_be_kind_of OpenTelemetry::SDK::Metrics::Exemplar::Exemplar
+        bucket_index = exemplar.filtered_attributes['bucket']
+        thread_index = exemplar.filtered_attributes['thread']
+        _(exemplar.value).must_equal values[bucket_index]
+        _(exemplar.time_unix_nano).must_equal(timestamp + (thread_index * 100) + bucket_index)
+        _(exemplar.span_id.unpack1('H*')).must_equal '31e175128efc4018'
+        _(exemplar.trace_id.unpack1('H*')).must_equal '77cb6ccc522d310611014dd6ecbb70036a'
+      end
+    end
+  end
 end

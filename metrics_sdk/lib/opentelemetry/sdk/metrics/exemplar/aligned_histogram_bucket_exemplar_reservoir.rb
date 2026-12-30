@@ -22,6 +22,7 @@ module OpenTelemetry
           # @param boundaries [Array<Numeric>] The bucket boundaries for the histogram
           def initialize(boundaries: nil)
             @boundaries = boundaries || DEFAULT_BOUNDARIES
+            @mutex = Mutex.new
             reset
           end
 
@@ -32,8 +33,10 @@ module OpenTelemetry
           # @param attributes [Hash] The complete set of attributes
           # @param context [Context] The OpenTelemetry context
           def offer(value: nil, timestamp: nil, attributes: nil, context: nil)
-            bucket_index = find_histogram_bucket(value)
-            @exemplar_buckets[bucket_index].offer(value: value, time_unix_nano: timestamp, attributes: attributes, context: context)
+            @mutex.synchronize do
+              bucket_index = find_histogram_bucket(value)
+              @exemplar_buckets[bucket_index].offer(value: value, time_unix_nano: timestamp, attributes: attributes, context: context)
+            end
             nil
           end
 
@@ -43,18 +46,25 @@ module OpenTelemetry
           # @param aggregation_temporality [Symbol] :delta or :cumulative
           # @return [Array<Exemplar>] The collected exemplars
           def collect(attributes: nil, aggregation_temporality: nil)
-            exemplars = @exemplar_buckets.map { |bucket| bucket.collect(point_attributes: attributes) }
-            reset if aggregation_temporality == :delta
-            exemplars.compact!
-            exemplars
+            @mutex.synchronize do
+              exemplars = @exemplar_buckets.map { |bucket| bucket.collect(point_attributes: attributes) }
+              reset_state if aggregation_temporality == :delta
+              exemplars.compact!
+              exemplars
+            end
           end
 
           # Clears all sampled exemplars from the reservoir.
           def reset
-            @exemplar_buckets = Array.new(@boundaries.size + 1) { ExemplarBucket.new }
+            @mutex.synchronize { reset_state }
           end
 
           private
+
+          # Resets reservoir state. Callers must hold @mutex.
+          def reset_state
+            @exemplar_buckets = Array.new(@boundaries.size + 1) { ExemplarBucket.new }
+          end
 
           # Finds the bucket index for a given value
           #
