@@ -142,6 +142,27 @@ describe OpenTelemetry::SDK::Resources::Resource do
     end
   end
 
+  describe '#after_fork' do
+    it 'replaces the process ID of the parent' do
+      resource = Resource.create('process.pid' => 1, 'k1' => 'v1')
+
+      _(resource.after_fork(1).attribute_enumerator.to_h).must_equal({ 'process.pid' => Process.pid, 'k1' => 'v1' })
+      _(resource.attribute_enumerator.to_h['process.pid']).must_equal(1)
+    end
+
+    it 'keeps a process ID that is not the parent' do
+      resource = Resource.create('process.pid' => 2)
+
+      _(resource.after_fork(1)).must_be_same_as(resource)
+    end
+
+    it 'does not add a missing process ID' do
+      resource = Resource.create('k1' => 'v1')
+
+      _(resource.after_fork(1)).must_be_same_as(resource)
+    end
+  end
+
   describe '#merge' do
     it 'merges two resources into a third' do
       res1 = Resource.create('k1' => 'v1', 'k2' => 'v2')

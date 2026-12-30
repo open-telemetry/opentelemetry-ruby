@@ -174,6 +174,7 @@ module OpenTelemetry
         OpenTelemetry.tracer_provider = tracer_provider
         metrics_configuration_hook
         logs_configuration_hook
+        ForkHooks.attach!
         install_instrumentation
       end
 

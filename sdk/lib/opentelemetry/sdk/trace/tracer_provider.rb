@@ -144,6 +144,11 @@ module OpenTelemetry
         end
 
         # @api private
+        def after_fork(parent_pid)
+          @resource = @resource.after_fork(parent_pid)
+        end
+
+        # @api private
         def internal_start_span(name, kind, attributes, links, start_timestamp, parent_context, instrumentation_scope) # rubocop:disable Metrics/CyclomaticComplexity, Metrics/MethodLength, Metrics/PerceivedComplexity
           parent_span = OpenTelemetry::Trace.current_span(parent_context)
           parent_span_context = parent_span.context

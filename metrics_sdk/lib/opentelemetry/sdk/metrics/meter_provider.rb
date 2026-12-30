@@ -133,6 +133,12 @@ module OpenTelemetry
           end
         end
 
+        # @api private
+        def after_fork(parent_pid)
+          @resource = @resource.after_fork(parent_pid)
+          @metric_readers.each { |reader| reader.register_resource(@resource) if reader.respond_to?(:register_resource) }
+        end
+
         def register_metric_reader(metric_reader)
           READER_OWNERS_MUTEX.synchronize do
             owner = READER_OWNERS[metric_reader]

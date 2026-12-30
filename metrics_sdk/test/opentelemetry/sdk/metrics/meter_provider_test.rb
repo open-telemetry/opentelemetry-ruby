@@ -362,6 +362,22 @@ describe OpenTelemetry::SDK::Metrics::MeterProvider do
     end
   end
 
+  describe '#after_fork' do
+    it 'reports metrics with the current process ID' do
+      exporter = OpenTelemetry::SDK::Metrics::Export::InMemoryMetricPullExporter.new
+      provider = OpenTelemetry::SDK::Metrics::MeterProvider.new(resource: OpenTelemetry::SDK::Resources::Resource.create('process.pid' => 1))
+      provider.add_metric_reader(exporter)
+      counter = provider.meter('test').create_counter('counter')
+
+      provider.after_fork(1)
+      counter.add(1)
+      exporter.pull
+
+      resource = exporter.metric_snapshots.first.resource
+      _(resource.attribute_enumerator.to_h).must_equal({ 'process.pid' => Process.pid })
+    end
+  end
+
   private
 
   def new_mock_reader
