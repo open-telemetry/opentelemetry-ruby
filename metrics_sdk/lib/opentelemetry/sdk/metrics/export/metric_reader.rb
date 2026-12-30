@@ -46,8 +46,9 @@ module OpenTelemetry
           # @param [optional Array<MetricProducer>] metric_producers Additional
           #   MetricProducers (e.g. bridges to third-party metric sources) whose
           #   output is merged with the SDK's metric data on every #collect.
-          # @param [optional MetricFilter] metric_filter The filter handed to every
-          #   configured MetricProducer on #collect.
+          # @param [optional MetricFilter] metric_filter The filter applied to the
+          #   metrics collected by this reader and handed to every configured
+          #   MetricProducer on #collect.
           # @param [optional Numeric] timeout The default timeout in seconds shared
           #   by the configured MetricProducers on a #collect that is not given one.
           def initialize(aggregation_cardinality_limit: nil, default_aggregation: nil, metric_producers: [], metric_filter: nil, timeout: nil)
@@ -73,8 +74,8 @@ module OpenTelemetry
           # Collects and returns the current metrics from the metric store,
           # merged with metrics from any additional configured MetricProducers.
           # Returns an empty Array if the reader has been shut down.
-          # metric_filter is optional to filter SDK batch and third-party batch metrics.
-          # Currently the metric_filter is not applied to filter the sdk collected metrics.
+          # The optional metric_filter is applied to the metrics collected by this
+          # reader, and is also handed to each configured MetricProducer.
           #
           # @param [optional Numeric] timeout An optional timeout in seconds shared
           #   by all configured MetricProducers. Each producer is handed the time
@@ -89,6 +90,7 @@ module OpenTelemetry
             timeout ||= @timeout
             start_time = OpenTelemetry::Common::Utilities.timeout_timestamp
             metrics = @metric_store.collect
+            metrics = @metric_filter.filter(metrics) if @metric_filter
             metrics.concat(produce_metrics(timeout, start_time))
           end
 
