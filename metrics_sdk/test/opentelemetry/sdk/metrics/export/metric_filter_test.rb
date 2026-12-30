@@ -158,6 +158,61 @@ describe OpenTelemetry::SDK::Metrics::Export::MetricFilter do
     end
   end
 
+  describe 'with SDK-collected metrics' do
+    before { reset_metrics_sdk }
+
+    def collect_with_filter(filter)
+      OpenTelemetry::SDK.configure
+      reader = OpenTelemetry::SDK::Metrics::Export::MetricReader.new(metric_filter: filter)
+      OpenTelemetry.meter_provider.add_metric_reader(reader)
+      meter = OpenTelemetry.meter_provider.meter('test')
+      requests = meter.create_counter('requests')
+      requests.add(2, attributes: { 'environment' => 'production' })
+      requests.add(1, attributes: { 'environment' => 'development' })
+      meter.create_counter('db.calls').add(3, attributes: { 'db' => 'sql' })
+      reader.collect
+    end
+
+    it 'drops SDK-collected metrics' do
+      filter = TestMetricFilter.new(
+        metric_results: {
+          'requests' => MetricFilter::MetricFilterResult::ACCEPT,
+          'db.calls' => MetricFilter::MetricFilterResult::DROP
+        }
+      )
+
+      metrics = collect_with_filter(filter)
+
+      _(metrics.map(&:name)).must_equal(['requests'])
+      _(metrics[0].data_points.length).must_equal(2)
+    end
+
+    it 'keeps only accepted data points for partially accepted SDK-collected metrics' do
+      accepted = { 'environment' => 'production' }
+      filter = TestMetricFilter.new(
+        metric_results: {
+          'requests' => MetricFilter::MetricFilterResult::ACCEPT_PARTIAL,
+          'db.calls' => MetricFilter::MetricFilterResult::ACCEPT
+        },
+        accepted_attributes: [accepted]
+      )
+
+      metrics = collect_with_filter(filter)
+
+      requests = metrics.find { |metric| metric.name == 'requests' }
+      db_calls = metrics.find { |metric| metric.name == 'db.calls' }
+      _(requests.data_points.map(&:attributes)).must_equal([accepted])
+      _(requests.data_points[0].value).must_equal(2)
+      _(db_calls.data_points.length).must_equal(1)
+    end
+
+    it 'keeps all SDK-collected metrics when no filter is configured' do
+      metrics = collect_with_filter(nil)
+
+      _(metrics.map(&:name).sort).must_equal(['db.calls', 'requests'])
+    end
+  end
+
   describe 'with a MetricProducer' do
     before { reset_metrics_sdk }
 

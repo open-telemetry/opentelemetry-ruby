@@ -330,14 +330,15 @@ reader can still export partial data. When a producer reports a non-success
 status, the reader keeps those metrics and reports the failure through
 `OpenTelemetry.handle_error`.
 
-To filter producer output, subclass `MetricFilter` and return values from
+To filter metrics, subclass `MetricFilter` and return values from
 `MetricFilter::MetricFilterResult`. Return `ACCEPT` or `DROP` from `test_metric`
 to handle an entire stream. Return `ACCEPT_PARTIAL` and implement
 `test_attributes` to decide which data points to retain. Both methods receive
 the stream's data model point kind as `kind` (`:sum`, `:gauge`, `:histogram`, or
 `:exponential_histogram`) rather than its instrument kind, so a counter
 aggregated by a `LastValue` view is passed as `:gauge`. Configure the filter on
-the reader, which hands it to every configured producer on each collection:
+the reader, which applies it to the metrics collected from the SDK and hands it
+to every configured producer on each collection:
 
 ```ruby
 reader = OpenTelemetry::SDK::Metrics::Export::PeriodicMetricReader.new(
