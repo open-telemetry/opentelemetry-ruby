@@ -14,18 +14,20 @@ describe OpenTelemetry::SDK::Metrics::Export::PeriodicMetricReader do
     def initialize(status_codes: nil, force_flush_status: SUCCESS, shutdown_status: SUCCESS)
       @status_codes = status_codes || []
       @exported_metrics = []
+      @export_batches = []
       @force_flush_status = force_flush_status
       @shutdown_status = shutdown_status
       @force_flush_count = 0
     end
 
-    attr_reader :exported_metrics, :export_timeout, :force_flush_count, :force_flush_timeout, :shutdown_timeout
+    attr_reader :exported_metrics, :export_batches, :export_timeout, :force_flush_count, :force_flush_timeout, :shutdown_timeout
 
     def export(metrics, timeout: nil)
       @export_timeout = timeout
       s = @status_codes.shift
       if s.nil? || s == SUCCESS
         @exported_metrics.concat(metrics)
+        @export_batches << metrics
         SUCCESS
       else
         s
@@ -370,6 +372,119 @@ describe OpenTelemetry::SDK::Metrics::Export::PeriodicMetricReader do
       _(handled.map(&:last)).must_equal(['PeriodicMetricReader timed out while collecting metrics; skipped exporting them.'])
     ensure
       reader&.shutdown
+    end
+  end
+
+  describe 'max_export_batch_size' do
+    export = OpenTelemetry::SDK::Metrics::Export
+
+    let(:exporter) { TestExporter.new }
+    let(:reader) { PeriodicMetricReader.new(exporter: exporter, max_export_batch_size: 2) }
+
+    after { reader.shutdown }
+
+    def metric_data(name, data_points)
+      OpenTelemetry::SDK::Metrics::State::MetricData.new(
+        name, nil, nil, :counter, nil, nil, data_points, :cumulative, nil, nil, true
+      )
+    end
+
+    def export_collection(reader, metrics)
+      collection = OpenTelemetry::SDK::Metrics::Export::CollectionResult.new(
+        metrics,
+        OpenTelemetry::SDK::Metrics::Export::SUCCESS
+      )
+      reader.stub(:collect_with_result, collection) { reader.force_flush }
+    end
+
+    def batch_summaries(exporter)
+      exporter.export_batches.map do |batch|
+        batch.map { |metric| [metric.name, metric.data_points] }
+      end
+    end
+
+    it 'splits metrics into ordered batches of at most the configured number of data points' do
+      first = metric_data('first', [1, 2, 3])
+      second = metric_data('second', [4, 5])
+
+      export_collection(reader, [first, second])
+
+      expected = [
+        [['first', [1, 2]]],
+        [['first', [3]], ['second', [4]]],
+        [['second', [5]]]
+      ]
+      _(batch_summaries(exporter)).must_equal(expected)
+      _(first.data_points).must_equal([1, 2, 3])
+      _(second.data_points).must_equal([4, 5])
+    end
+
+    it 'does not export an empty collection' do
+      export_collection(reader, [])
+
+      _(exporter.export_batches).must_be_empty
+    end
+
+    it 'keeps metrics without data points in the current batch' do
+      first = metric_data('first', [1, 2])
+      empty = metric_data('empty', [])
+      second = metric_data('second', [3])
+
+      export_collection(reader, [first, empty, second])
+
+      expected = [
+        [['first', [1, 2]], ['empty', []]],
+        [['second', [3]]]
+      ]
+      _(batch_summaries(exporter)).must_equal(expected)
+    end
+
+    it 'skips remaining batches when the export timeout expires between batches' do
+      metrics = [metric_data('first', [1, 2]), metric_data('second', [3, 4])]
+      # force_flush start, export start, after collection, batch 1, batch 2
+      clock = [0, 0, 1, 2, 3]
+      handled = []
+
+      reader.stub(:collect_with_result, export::CollectionResult.new(metrics, export::SUCCESS)) do
+        OpenTelemetry::Common::Utilities.stub(:timeout_timestamp, -> { clock.shift }) do
+          OpenTelemetry.stub(:handle_error, ->(exception: nil, message: nil) { handled << [exception, message] }) do
+            _(reader.force_flush(timeout: 2)).must_equal export::TIMEOUT
+          end
+        end
+      end
+
+      _(exporter.export_batches.length).must_equal(1)
+      _(handled.map(&:last)).must_equal(['PeriodicMetricReader timed out while exporting metrics; skipped remaining batches.'])
+    end
+
+    it 'rejects non-positive or non-integer batch sizes' do
+      _ { PeriodicMetricReader.new(exporter: exporter, max_export_batch_size: 0) }.must_raise ArgumentError
+      _ { PeriodicMetricReader.new(exporter: exporter, max_export_batch_size: -1) }.must_raise ArgumentError
+      _ { PeriodicMetricReader.new(exporter: exporter, max_export_batch_size: 1.5) }.must_raise ArgumentError
+    end
+
+    describe 'when max_export_batch_size is unspecified' do
+      let(:reader) { PeriodicMetricReader.new(exporter: exporter) }
+
+      it 'exports all metrics in a single batch' do
+        metrics = [metric_data('first', [1, 2, 3]), metric_data('second', [4, 5])]
+
+        export_collection(reader, metrics)
+
+        _(exporter.export_batches).must_equal([metrics])
+      end
+    end
+
+    describe 'when max_export_batch_size is at least the number of data points' do
+      let(:reader) { PeriodicMetricReader.new(exporter: exporter, max_export_batch_size: 5) }
+
+      it 'exports all metrics in a single batch' do
+        metrics = [metric_data('first', [1, 2, 3]), metric_data('second', [4, 5])]
+
+        export_collection(reader, metrics)
+
+        _(exporter.export_batches).must_equal([metrics])
+      end
     end
   end
 end

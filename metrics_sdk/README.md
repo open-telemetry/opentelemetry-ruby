@@ -283,6 +283,7 @@ otlp_exporter = OpenTelemetry::Exporter::OTLP::Metrics::MetricsExporter.new
 periodic_reader = OpenTelemetry::SDK::Metrics::Export::PeriodicMetricReader.new(
   export_interval_millis: 5_000,   # default: OTEL_METRIC_EXPORT_INTERVAL (60_000 ms)
   export_timeout_millis:  1_000,   # default: OTEL_METRIC_EXPORT_TIMEOUT  (30_000 ms)
+  max_export_batch_size:  512,     # optional: max data points per export batch
   exporter: otlp_exporter
 )
 OpenTelemetry.meter_provider.add_metric_reader(periodic_reader)
