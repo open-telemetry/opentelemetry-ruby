@@ -28,7 +28,8 @@ module OpenTelemetry
             attributes,
             exemplar_filter,
             exemplar_reservoir,
-            default_aggregation: nil
+            default_aggregation: nil,
+            start_time: nil
           )
             # Call parent constructor with common parameters
             super(name, description, unit, instrument_kind, meter_provider, instrumentation_scope, aggregation, exemplar_filter, exemplar_reservoir,
@@ -36,9 +37,10 @@ module OpenTelemetry
 
             # Initialize asynchronous-specific attributes
             @callback = callback
-            @start_time = OpenTelemetry::Common::Utilities.time_in_nanoseconds
+            @start_time = start_time || OpenTelemetry::Common::Utilities.time_in_nanoseconds
             @timeout = timeout
             @attributes = attributes
+            @first_collection = true
           end
 
           # When collect, if there are asynchronous SDK Instruments involved, their callback functions will be triggered.
@@ -47,8 +49,15 @@ module OpenTelemetry
           def collect(start_time, end_time)
             invoke_callback(@timeout, @attributes)
 
+            data_point_start_time = @mutex.synchronize do
+              if @first_collection
+                @first_collection = false
+                @start_time
+              end
+            end
+
             # Call parent collect method for the core collection logic
-            super
+            super(start_time, end_time, data_point_start_time: data_point_start_time)
           end
 
           # Invokes each registered callback once and records the values they observe. The stream

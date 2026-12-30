@@ -162,6 +162,51 @@ describe OpenTelemetry::SDK::Metrics::State::AsynchronousMetricStream do
       _(instrument_attributes).must_equal({ 'original' => 'value', 'service' => 'metrics' })
     end
 
+    it 'uses the instrument creation time for series first observed in the first collection' do
+      stream = OpenTelemetry::SDK::Metrics::State::AsynchronousMetricStream.new(
+        'async_counter', 'description', 'unit', :observable_counter,
+        meter_provider, instrumentation_scope, aggregation,
+        callback, timeout, attributes, nil, nil,
+        start_time: 123
+      )
+
+      metric_data = stream.collect(10, 20)
+      _(metric_data.first.data_points.first.start_time_unix_nano).must_equal(123)
+    end
+
+    it 'uses the prior collection timestamp for a series first observed in a later collection' do
+      stream = OpenTelemetry::SDK::Metrics::State::AsynchronousMetricStream.new(
+        'async_counter', 'description', 'unit', :observable_counter,
+        meter_provider, instrumentation_scope, aggregation,
+        callback, timeout, attributes, nil, nil,
+        start_time: 123
+      )
+
+      stream.collect(10, 20)
+      stream.invoke_callback(timeout, { 'environment' => 'second' })
+      metric_data = stream.collect(20, 30)
+      points = metric_data.first.data_points.to_h { |dp| [dp.attributes, dp] }
+
+      _(points[attributes].start_time_unix_nano).must_equal(123)
+      _(points[{ 'environment' => 'second' }].start_time_unix_nano).must_equal(20)
+    end
+
+    it 'uses the prior collection timestamp when the first series appears after an empty collection' do
+      observed = nil
+      stream = OpenTelemetry::SDK::Metrics::State::AsynchronousMetricStream.new(
+        'async_counter', 'description', 'unit', :observable_counter,
+        meter_provider, instrumentation_scope, aggregation,
+        [proc { observed }], timeout, attributes, nil, nil,
+        start_time: 123
+      )
+
+      _(stream.collect(10, 20)).must_be_empty
+      observed = 5
+      metric_data = stream.collect(20, 30)
+
+      _(metric_data.first.data_points.first.start_time_unix_nano).must_equal(20)
+    end
+
     it 'handles callback exceptions' do
       skip if RUBY_PLATFORM.include? 'darwin'
 

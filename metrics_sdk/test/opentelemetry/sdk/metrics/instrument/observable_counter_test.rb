@@ -141,6 +141,43 @@ describe OpenTelemetry::SDK::Metrics::Instrument::ObservableCounter do
     _(last_snapshot.size).must_equal 0
   end
 
+  it 'uses the instrument creation time for the first collection and the prior collection time for new attribute sets' do
+    created_at = OpenTelemetry::Common::Utilities.time_in_nanoseconds
+    instrument = meter.create_observable_counter('counter', unit: 'smidgen', description: 'a small amount of something', callback: proc { 10 })
+    created_by = OpenTelemetry::Common::Utilities.time_in_nanoseconds
+
+    metric_exporter.pull
+    first_snapshot = metric_exporter.metric_snapshots[0]
+    first_point = first_snapshot.data_points[0]
+    _(first_point.start_time_unix_nano).must_be :>=, created_at
+    _(first_point.start_time_unix_nano).must_be :<=, created_by
+
+    instrument.observe(attributes: { 'key' => 'value' })
+    metric_exporter.reset
+    metric_exporter.pull
+    points = metric_exporter.metric_snapshots[0].data_points.to_h { |dp| [dp.attributes, dp] }
+
+    _(points[{}].start_time_unix_nano).must_equal(first_point.start_time_unix_nano)
+    _(points[{ 'key' => 'value' }].start_time_unix_nano).must_equal(first_snapshot.time_unix_nano)
+  end
+
+  it 'uses the instrument creation time when a reader is added after instrument creation' do
+    reset_metrics_sdk
+    OpenTelemetry::SDK.configure
+    modifier_meter = OpenTelemetry.meter_provider.meter('test')
+    created_at = OpenTelemetry::Common::Utilities.time_in_nanoseconds
+    modifier_meter.create_observable_counter('counter', callback: proc { 10 })
+    created_by = OpenTelemetry::Common::Utilities.time_in_nanoseconds
+
+    exporter = OpenTelemetry::SDK::Metrics::Export::InMemoryMetricPullExporter.new
+    OpenTelemetry.meter_provider.add_metric_reader(exporter)
+    exporter.pull
+
+    start_time = exporter.metric_snapshots[0].data_points[0].start_time_unix_nano
+    _(start_time).must_be :>=, created_at
+    _(start_time).must_be :<=, created_by
+  end
+
   it 'exports a steady observed value unchanged at every collection' do
     meter.create_observable_counter('counter', unit: 'smidgen', description: 'a small amount of something', callback: proc { 1000 })
 
