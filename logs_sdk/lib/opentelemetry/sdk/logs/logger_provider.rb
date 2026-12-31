@@ -138,6 +138,11 @@ module OpenTelemetry
         end
 
         # @api private
+        def after_fork(parent_pid)
+          @resource = @resource.after_fork(parent_pid)
+        end
+
+        # @api private
         def on_emit(timestamp: nil,
                     observed_timestamp: nil,
                     severity_text: nil,

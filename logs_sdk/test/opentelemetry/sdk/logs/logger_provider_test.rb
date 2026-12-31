@@ -259,6 +259,21 @@ describe OpenTelemetry::SDK::Logs::LoggerProvider do
     end
   end
 
+  describe '#after_fork' do
+    it 'emits log records with the current process ID' do
+      exporter = Logs::Export::InMemoryLogRecordExporter.new
+      provider = Logs::LoggerProvider.new(resource: OpenTelemetry::SDK::Resources::Resource.create('process.pid' => 1))
+      provider.add_log_record_processor(Logs::Export::SimpleLogRecordProcessor.new(exporter))
+      logger = provider.logger(name: 'test')
+
+      provider.after_fork(1)
+      logger.on_emit(body: 'test')
+
+      resource = exporter.emitted_log_records.first.resource
+      _(resource.attribute_enumerator.to_h).must_equal({ 'process.pid' => Process.pid })
+    end
+  end
+
   describe 'instrument registry' do
     # On the first call, create a logger with an empty string for name and
     # version and add to the registry. The second call returns that logger

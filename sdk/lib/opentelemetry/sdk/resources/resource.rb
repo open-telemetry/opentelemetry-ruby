@@ -37,6 +37,12 @@ module OpenTelemetry
             @default ||= create(SemanticConventions::Resource::SERVICE_NAME => 'unknown_service').merge(process).merge(telemetry_sdk).merge(service_name_from_env)
           end
 
+          # @api private
+          # Updates the process ID of the default Resource in a forked process.
+          def after_fork(parent_pid)
+            @default = @default&.after_fork(parent_pid)
+          end
+
           # Returns a Resource describing this telemetry SDK.
           #
           # @return [Resource]
@@ -112,6 +118,19 @@ module OpenTelemetry
           return self unless other.is_a?(Resource)
 
           self.class.send(:new, attributes.merge(other.attributes).freeze)
+        end
+
+        # @api private
+        # Returns this Resource with the current process ID if its process.pid
+        # is parent_pid, and otherwise the unchanged Resource.
+        #
+        # @param [Integer] parent_pid The ID of the process this one was forked from
+        # @return [Resource]
+        def after_fork(parent_pid)
+          pid = SemanticConventions::Resource::PROCESS_PID
+          return self unless attributes[pid] == parent_pid
+
+          merge(self.class.create(pid => Process.pid))
         end
 
         protected
